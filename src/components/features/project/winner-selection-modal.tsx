@@ -72,28 +72,120 @@ export async function uploadWinnerDocument(
   return res.json();
 }
 
-// Default email text, matching the Indonesian part of the API's default
-// bilingual email. Left unchanged, the API sends that bilingual email;
-// edited, it sends exactly this text (Indonesian only).
-export const DEFAULT_WINNER_EMAIL = `Halo {nama_penerima},
+type EmailLang = "en" | "id";
+
+/** Email text in both languages. An empty language is left out of the email. */
+type EmailText = Record<EmailLang, string>;
+
+// English first: that is the order inside the email
+const EMAIL_LANGS: { value: EmailLang; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "id", label: "Indonesia" },
+];
+
+// Default email text, matching the API's default bilingual email. Left
+// unchanged, the API sends that email; edited, it sends exactly these texts.
+const DEFAULT_WINNER_EMAIL: EmailText = {
+  en: `Hello {nama_penerima},
+
+We are pleased to inform you that {nama_perusahaan} has been selected as the winner of the partner selection for the project {nama_proyek}.
+
+The PTBA team will contact you regarding the next steps. You can also view the result on the PRIMA PTBA portal.`,
+  id: `Halo {nama_penerima},
 
 Kami dengan senang hati memberitahukan bahwa {nama_perusahaan} terpilih sebagai pemenang seleksi mitra untuk proyek {nama_proyek}.
 
-Tim PTBA akan menghubungi Anda terkait tahapan selanjutnya. Hasil ini juga dapat dilihat melalui portal PRIMA PTBA.`;
+Tim PTBA akan menghubungi Anda terkait tahapan selanjutnya. Hasil ini juga dapat dilihat melalui portal PRIMA PTBA.`,
+};
 
-export const DEFAULT_NOT_SELECTED_EMAIL = `Halo {nama_penerima},
+const DEFAULT_NOT_SELECTED_EMAIL: EmailText = {
+  en: `Hello {nama_penerima},
+
+Thank you for the participation of {nama_perusahaan} in the partner selection for the project {nama_proyek}.
+
+After careful consideration, we regret to inform you that {nama_perusahaan} has not been selected as the winner of this project.
+
+We greatly appreciate the time and effort you have invested in this process. We hope to work with your company on future opportunities.`,
+  id: `Halo {nama_penerima},
 
 Terima kasih atas partisipasi {nama_perusahaan} dalam proses seleksi mitra untuk proyek {nama_proyek}.
 
 Setelah melalui pertimbangan yang menyeluruh, dengan berat hati kami sampaikan bahwa {nama_perusahaan} belum terpilih sebagai pemenang pada proyek ini.
 
-Kami sangat menghargai waktu dan usaha yang telah Anda berikan dalam proses ini. Kami berharap dapat bekerja sama dengan perusahaan Anda di kesempatan lain.`;
+Kami sangat menghargai waktu dan usaha yang telah Anda berikan dalam proses ini. Kami berharap dapat bekerja sama dengan perusahaan Anda di kesempatan lain.`,
+};
 
 const PLACEHOLDERS = ["{nama_penerima}", "{nama_perusahaan}", "{nama_proyek}"];
 
-/** Sends the text only when EBD changed it; otherwise the default email goes out */
-const customOrNull = (text: string, def: string) =>
-  text.trim() && text.trim() !== def.trim() ? text.trim() : null;
+const isEdited = (text: EmailText, def: EmailText, lang: EmailLang) => text[lang].trim() !== def[lang].trim();
+const isEmptyEmail = (text: EmailText) => EMAIL_LANGS.every((l) => !text[l.value].trim());
+
+/** Sends the texts only when EBD changed one; otherwise the default email goes out */
+const customOrNull = (text: EmailText, def: EmailText): Record<EmailLang, string | null> =>
+  EMAIL_LANGS.some((l) => isEdited(text, def, l.value))
+    ? { en: text.en.trim() || null, id: text.id.trim() || null }
+    : { en: null, id: null };
+
+/** What will happen with the two languages, and whether it needs a second look */
+function emailLangStatus(text: EmailText, def: EmailText): { text: string; warn: boolean } {
+  if (isEmptyEmail(text)) return { text: "Isi minimal satu bahasa.", warn: true };
+  const empty = EMAIL_LANGS.find((l) => !text[l.value].trim());
+  if (empty) {
+    const other = EMAIL_LANGS.find((l) => l.value !== empty.value)!;
+    return { text: `Versi ${empty.label} kosong, jadi email hanya dikirim dalam versi ${other.label}.`, warn: true };
+  }
+  const edited = EMAIL_LANGS.filter((l) => isEdited(text, def, l.value));
+  if (edited.length === 1) {
+    const untouched = EMAIL_LANGS.find((l) => l.value !== edited[0].value)!;
+    return {
+      text: `Versi ${untouched.label} masih teks bawaan dan ikut terkirim. Sesuaikan isinya, atau kosongkan jika hanya mengirim versi ${edited[0].label}.`,
+      warn: true,
+    };
+  }
+  return { text: "Dikirim dua bahasa dalam satu email: English di atas, Indonesia di bawah.", warn: false };
+}
+
+function LangTabs({
+  idPrefix,
+  label,
+  lang,
+  onChange,
+}: {
+  idPrefix: string;
+  label: string;
+  lang: EmailLang;
+  onChange: (lang: EmailLang) => void;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="inline-flex rounded-lg bg-ptba-section-bg p-0.5">
+      {EMAIL_LANGS.map((l) => (
+        <button
+          key={l.value}
+          type="button"
+          role="tab"
+          id={`${idPrefix}-tab-${l.value}`}
+          aria-selected={lang === l.value}
+          aria-controls={`${idPrefix}-panel`}
+          tabIndex={lang === l.value ? 0 : -1}
+          onClick={() => onChange(l.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            const next = EMAIL_LANGS.find((x) => x.value !== lang)!.value;
+            onChange(next);
+            document.getElementById(`${idPrefix}-tab-${next}`)?.focus();
+          }}
+          className={cn(
+            "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+            lang === l.value ? "bg-white text-ptba-navy shadow-sm" : "text-ptba-gray hover:text-ptba-charcoal",
+          )}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function EmailTextField({
   id,
@@ -106,38 +198,84 @@ function EmailTextField({
   id: string;
   label: string;
   hint: string;
-  value: string;
-  defaultValue: string;
-  onChange: (v: string) => void;
+  value: EmailText;
+  defaultValue: EmailText;
+  onChange: (v: EmailText) => void;
 }) {
-  const edited = value.trim() !== defaultValue.trim();
+  const [lang, setLang] = useState<EmailLang>("en");
+  const status = emailLangStatus(value, defaultValue);
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-semibold text-ptba-charcoal">{label}</label>
-        {edited && (
+      <p className="text-xs font-semibold text-ptba-charcoal">{label}</p>
+      <p className="mb-2 mt-1 text-[11px] text-ptba-gray">{hint}</p>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <LangTabs idPrefix={id} label={`Bahasa ${label}`} lang={lang} onChange={setLang} />
+        {isEdited(value, defaultValue, lang) && (
           <button
             type="button"
-            onClick={() => onChange(defaultValue)}
+            onClick={() => onChange({ ...value, [lang]: defaultValue[lang] })}
             className="text-[11px] font-medium text-ptba-steel-blue hover:underline"
           >
             Kembalikan teks bawaan
           </button>
         )}
       </div>
-      <p className="mb-1.5 text-[11px] text-ptba-gray">{hint}</p>
-      <textarea
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={7}
-        maxLength={10000}
-        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-ptba-steel-blue focus:ring-2 focus:ring-ptba-steel-blue/20"
-      />
-      <p className="mt-1 text-[11px] text-ptba-gray">
-        {edited ? "Teks ini dikirim apa adanya (Bahasa Indonesia)." : "Teks bawaan: email dikirim dwibahasa (Inggris dan Indonesia)."}
-      </p>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${lang}`}>
+        <textarea
+          key={lang}
+          aria-label={`${label}, versi ${EMAIL_LANGS.find((l) => l.value === lang)!.label}`}
+          value={value[lang]}
+          onChange={(e) => onChange({ ...value, [lang]: e.target.value })}
+          rows={7}
+          maxLength={10000}
+          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-ptba-steel-blue focus:ring-2 focus:ring-ptba-steel-blue/20"
+        />
+      </div>
+      <p className={cn("mt-1 text-[11px]", status.warn ? "text-amber-700" : "text-ptba-gray")}>{status.text}</p>
     </div>
+  );
+}
+
+function EmailPreview({
+  id,
+  title,
+  value,
+  defaultValue,
+  companyName,
+  projectName,
+}: {
+  id: string;
+  title: string;
+  value: EmailText;
+  defaultValue: EmailText;
+  companyName: string;
+  projectName: string;
+}) {
+  const [lang, setLang] = useState<EmailLang>(value.en.trim() ? "en" : "id");
+  const status = emailLangStatus(value, defaultValue);
+  return (
+    <details className="rounded-lg border border-ptba-light-gray">
+      <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
+        {title}
+        <span className={cn("mt-0.5 block text-xs font-normal", status.warn ? "text-amber-700" : "text-ptba-gray")}>{status.text}</span>
+      </summary>
+      <div className="border-t border-ptba-light-gray px-4 py-3">
+        <LangTabs idPrefix={id} label={`Bahasa ${title}`} lang={lang} onChange={setLang} />
+        <p
+          role="tabpanel"
+          id={`${id}-panel`}
+          aria-labelledby={`${id}-tab-${lang}`}
+          className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ptba-charcoal"
+        >
+          {value[lang].trim()
+            ? value[lang]
+                .replaceAll("{nama_perusahaan}", companyName)
+                .replaceAll("{nama_proyek}", projectName)
+                .replaceAll("{nama_penerima}", "[nama kontak mitra]")
+            : <span className="text-ptba-gray">Tidak dikirim (kosong).</span>}
+        </p>
+      </div>
+    </details>
   );
 }
 
@@ -258,14 +396,18 @@ export function WinnerSelectionModal({
         letterIds.push(letterId);
       }
       setProgress("Menetapkan pemenang dan mengirim email...");
+      const winnerBody = customOrNull(winnerEmail, DEFAULT_WINNER_EMAIL);
+      const notSelectedBody = notSelectedCount > 0 ? customOrNull(notSelectedEmail, DEFAULT_NOT_SELECTED_EMAIL) : null;
       const res = await api<{ data: any }>(`/projects/${projectId}/announce-winner`, {
         method: "POST",
         token: accessToken,
         body: {
           winnerPartnerId: winnerId,
           notes: notes.trim() || null,
-          winnerEmailBody: customOrNull(winnerEmail, DEFAULT_WINNER_EMAIL),
-          notSelectedEmailBody: notSelectedCount > 0 ? customOrNull(notSelectedEmail, DEFAULT_NOT_SELECTED_EMAIL) : null,
+          winnerEmailBody: winnerBody.id,
+          winnerEmailBodyEn: winnerBody.en,
+          notSelectedEmailBody: notSelectedBody?.id ?? null,
+          notSelectedEmailBodyEn: notSelectedBody?.en ?? null,
           letterIds,
           disqualified: droppedPartners.map((p) => ({ partnerId: p.partnerId, reason: disqualified[p.partnerId].trim() })),
           emailPartnerIds: recipients.map((r) => r.partnerId),
@@ -480,7 +622,7 @@ export function WinnerSelectionModal({
               <div>
                 <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">5. Isi email</h3>
                 <p className="text-xs text-ptba-gray">
-                  Ubah teks sesuai kebutuhan. Kode berikut diganti otomatis untuk tiap penerima:{" "}
+                  Email dikirim dua bahasa. Ganti tab untuk mengubah teks tiap bahasa. Kode berikut diganti otomatis untuk tiap penerima:{" "}
                   {PLACEHOLDERS.map((ph, i) => (
                     <span key={ph}>
                       <code className="rounded bg-ptba-section-bg px-1 py-0.5 text-[11px] text-ptba-navy">{ph}</code>
@@ -501,7 +643,7 @@ export function WinnerSelectionModal({
                 <EmailTextField
                   id="not-selected-email"
                   label="Email untuk mitra tidak terpilih"
-                  hint={`Dikirim ke ${notSelectedCount} mitra yang tidak terpilih.`}
+                  hint={winnerId ? `Dikirim ke ${notSelectedCount} mitra yang tidak terpilih.` : "Dikirim ke mitra yang tidak terpilih."}
                   value={notSelectedEmail}
                   defaultValue={DEFAULT_NOT_SELECTED_EMAIL}
                   onChange={setNotSelectedEmail}
@@ -633,17 +775,24 @@ export function WinnerSelectionModal({
                 {missingLetters} mitra belum punya surat. Emailnya tetap terkirim tanpa lampiran, dan surat tidak bisa disusulkan lewat aplikasi.
               </div>
             )}
-            <details className="rounded-lg border border-ptba-light-gray">
-              <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
-                Pratinjau email untuk pemenang
-              </summary>
-              <p className="whitespace-pre-wrap border-t border-ptba-light-gray px-4 py-3 text-sm leading-relaxed text-ptba-charcoal">
-                {winnerEmail
-                  .replaceAll("{nama_perusahaan}", winner?.name ?? "")
-                  .replaceAll("{nama_proyek}", projectName)
-                  .replaceAll("{nama_penerima}", "[nama kontak mitra]")}
-              </p>
-            </details>
+            <EmailPreview
+              id="preview-winner"
+              title="Pratinjau email untuk pemenang"
+              value={winnerEmail}
+              defaultValue={DEFAULT_WINNER_EMAIL}
+              companyName={winner?.name ?? ""}
+              projectName={projectName}
+            />
+            {notSelectedCount > 0 && (
+              <EmailPreview
+                id="preview-not-selected"
+                title="Pratinjau email untuk mitra tidak terpilih"
+                value={notSelectedEmail}
+                defaultValue={DEFAULT_NOT_SELECTED_EMAIL}
+                companyName="[nama perusahaan mitra]"
+                projectName={projectName}
+              />
+            )}
             <div className="flex gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               Tindakan ini tidak dapat dibatalkan. Email langsung terkirim ke mitra.
@@ -667,7 +816,7 @@ export function WinnerSelectionModal({
               </button>
               <button
                 onClick={() => { setError(null); setStep("confirm"); }}
-                disabled={!winnerId || missingReason || !winnerEmail.trim() || (notSelectedCount > 0 && !notSelectedEmail.trim())}
+                disabled={!winnerId || missingReason || isEmptyEmail(winnerEmail) || (notSelectedCount > 0 && isEmptyEmail(notSelectedEmail))}
                 className="inline-flex items-center gap-2 rounded-lg bg-ptba-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-ptba-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Lanjut

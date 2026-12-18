@@ -46,7 +46,7 @@ export function WinnerDocumentsPanel({
   const [letters, setLetters] = useState<SentLetter[]>([]);
   const [disqualified, setDisqualified] = useState<DisqualifiedPartner[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
-  const [emailBodies, setEmailBodies] = useState<{ winner: string | null; notSelected: string | null }>({ winner: null, notSelected: null });
+  const [emailBodies, setEmailBodies] = useState<{ title: string; en: string | null; id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -55,12 +55,15 @@ export function WinnerDocumentsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[]; letters?: SentLetter[]; disqualified?: DisqualifiedPartner[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
+      const res = await api<{ notes: string | null; winnerEmailBody: string | null; winnerEmailBodyEn?: string | null; notSelectedEmailBody: string | null; notSelectedEmailBodyEn?: string | null; documents: WinnerDoc[]; letters?: SentLetter[]; disqualified?: DisqualifiedPartner[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
       setDocs(res.documents || []);
       setLetters(res.letters || []);
       setDisqualified(res.disqualified || []);
       setNotes(res.notes);
-      setEmailBodies({ winner: res.winnerEmailBody, notSelected: res.notSelectedEmailBody });
+      setEmailBodies([
+        { title: "Untuk pemenang", en: res.winnerEmailBodyEn ?? null, id: res.winnerEmailBody },
+        { title: "Untuk mitra tidak terpilih", en: res.notSelectedEmailBodyEn ?? null, id: res.notSelectedEmailBody },
+      ].filter((b) => b.en || b.id));
       setError(null);
     } catch (err: any) {
       setError(err?.message || "Gagal memuat dokumen pendukung");
@@ -123,24 +126,23 @@ export function WinnerDocumentsPanel({
         </div>
       )}
 
-      {(emailBodies.winner || emailBodies.notSelected) && (
+      {emailBodies.length > 0 && (
         <details className="mb-4 rounded-lg border border-ptba-light-gray">
           <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
             Isi email yang dikirim (teks khusus)
           </summary>
           <div className="space-y-3 border-t border-ptba-light-gray px-4 py-3">
-            {emailBodies.winner && (
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-ptba-gray">Untuk pemenang</p>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-ptba-charcoal">{emailBodies.winner}</p>
+            {emailBodies.map((b) => (
+              <div key={b.title} className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase text-ptba-gray">{b.title}</p>
+                {[{ label: "English", text: b.en }, { label: "Indonesia", text: b.id }].map((v) => v.text && (
+                  <div key={v.label}>
+                    <p className="text-xs font-medium text-ptba-steel-blue">{v.label}</p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-sm text-ptba-charcoal">{v.text}</p>
+                  </div>
+                ))}
               </div>
-            )}
-            {emailBodies.notSelected && (
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-ptba-gray">Untuk mitra tidak terpilih</p>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-ptba-charcoal">{emailBodies.notSelected}</p>
-              </div>
-            )}
+            ))}
           </div>
         </details>
       )}
