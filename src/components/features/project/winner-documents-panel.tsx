@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Download, Trash2, Upload, Loader2, Lock } from "lucide-react";
+import { FileText, Download, Trash2, Upload, Loader2, Lock, Paperclip } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { WINNER_DOC_CATEGORIES, WinnerDocCategory, uploadWinnerDocument } from "./winner-selection-modal";
 
@@ -15,6 +15,16 @@ interface WinnerDoc {
   url: string | null;
 }
 
+interface SentLetter {
+  id: string;
+  partnerName: string;
+  fileName: string;
+  emailedAt: string | null;
+  url: string | null;
+}
+
+const MAX_SEND_CHECKS = 4;
+
 const categoryLabel = (c: string) => WINNER_DOC_CATEGORIES.find((x) => x.value === c)?.label ?? "Lainnya";
 
 export function WinnerDocumentsPanel({
@@ -27,6 +37,7 @@ export function WinnerDocumentsPanel({
   canManage: boolean;
 }) {
   const [docs, setDocs] = useState<WinnerDoc[]>([]);
+  const [letters, setLetters] = useState<SentLetter[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
   const [emailBodies, setEmailBodies] = useState<{ winner: string | null; notSelected: string | null }>({ winner: null, notSelected: null });
   const [loading, setLoading] = useState(true);
@@ -37,8 +48,9 @@ export function WinnerDocumentsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
+      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[]; letters?: SentLetter[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
       setDocs(res.documents || []);
+      setLetters(res.letters || []);
       setNotes(res.notes);
       setEmailBodies({ winner: res.winnerEmailBody, notSelected: res.notSelectedEmailBody });
       setError(null);
@@ -50,6 +62,16 @@ export function WinnerDocumentsPanel({
   }, [projectId, accessToken]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Emails go out in the background right after the announcement, so check
+  // again a few times before reporting a letter as not sent
+  const [sendChecks, setSendChecks] = useState(0);
+  const hasUnsent = letters.some((l) => !l.emailedAt);
+  useEffect(() => {
+    if (!hasUnsent || sendChecks >= MAX_SEND_CHECKS) return;
+    const timer = setTimeout(() => { load().finally(() => setSendChecks((n) => n + 1)); }, 5000);
+    return () => clearTimeout(timer);
+  }, [hasUnsent, sendChecks, load]);
 
   const handleUpload = async (file: File | undefined) => {
     if (!file) return;
@@ -113,6 +135,37 @@ export function WinnerDocumentsPanel({
             )}
           </div>
         </details>
+      )}
+
+      {letters.length > 0 && (
+        <div className="mb-4 rounded-lg border border-ptba-light-gray">
+          <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Surat yang dilampirkan di email</p>
+          <ul className="divide-y divide-ptba-light-gray/70 border-t border-ptba-light-gray">
+            {letters.map((l) => (
+              <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
+                <Paperclip className="h-4 w-4 shrink-0 text-ptba-steel-blue" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ptba-charcoal">{l.partnerName}</p>
+                  <p className="truncate text-[11px] text-ptba-gray">{l.fileName}</p>
+                </div>
+                <span className={`shrink-0 text-[11px] font-medium ${l.emailedAt ? "text-green-700" : "text-amber-700"}`}>
+                  {l.emailedAt ? "Email terkirim" : sendChecks < MAX_SEND_CHECKS ? "Sedang dikirim..." : "Email belum terkirim"}
+                </span>
+                {l.url && (
+                  <a
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Unduh surat ${l.partnerName}`}
+                    className="rounded-md p-1.5 text-ptba-steel-blue hover:bg-ptba-section-bg"
+                  >
+                    <Download className="h-4 w-4" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {loading ? (

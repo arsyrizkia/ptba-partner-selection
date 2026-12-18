@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Trophy, Upload, X, Loader2, FileText, AlertTriangle, ArrowLeft, Send } from "lucide-react";
+import { Trophy, Upload, X, Loader2, FileText, AlertTriangle, ArrowLeft, Send, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { api, fetchWithAuth, ApiClientError } from "@/lib/api/client";
 
@@ -19,6 +19,18 @@ export interface WinnerCandidate {
   phase2SubmittedAt?: string | null;
 }
 
+/** Every mitra that gets a result email: the candidates plus shortlisted mitra without Phase 2 documents */
+export interface ResultRecipient {
+  partnerId: string;
+  name: string;
+}
+
+interface PendingLetter {
+  file: File;
+  /** Set once uploaded, so a retry after a failure does not upload it again */
+  uploadedId?: string;
+}
+
 interface PendingDoc {
   key: string;
   file: File;
@@ -28,6 +40,17 @@ interface PendingDoc {
 
 const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp";
 const MAX_SIZE = 50 * 1024 * 1024;
+const MAX_LETTER_SIZE = 4 * 1024 * 1024;
+
+async function uploadResultLetter(projectId: string, token: string, partnerId: string, file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("partnerId", partnerId);
+  formData.append("file", file);
+  const res = await fetchWithAuth(`/projects/${projectId}/result-letters`, { method: "POST", token, body: formData });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Gagal mengunggah ${file.name}`);
+  return data.letter.id;
+}
 
 export async function uploadWinnerDocument(
   projectId: string,
@@ -119,7 +142,7 @@ export function WinnerSelectionModal({
   projectId,
   projectName,
   candidates,
-  notSelectedCount,
+  recipients,
   accessToken,
   onClose,
   onAnnounced,
@@ -127,8 +150,8 @@ export function WinnerSelectionModal({
   projectId: string;
   projectName: string;
   candidates: WinnerCandidate[];
-  /** Mitra that will be marked "Tidak Terpilih" (shortlisted, minus the winner) */
-  notSelectedCount: number;
+  /** Everyone but the winner is marked "Tidak Terpilih" */
+  recipients: ResultRecipient[];
   accessToken: string;
   onClose: () => void;
   onAnnounced: (project: any) => void;
@@ -136,6 +159,8 @@ export function WinnerSelectionModal({
   const [step, setStep] = useState<"form" | "confirm">("form");
   const [winnerId, setWinnerId] = useState<string | null>(candidates.length === 1 ? candidates[0].partnerId : null);
   const [docs, setDocs] = useState<PendingDoc[]>([]);
+  const [letters, setLetters] = useState<Record<string, PendingLetter>>({});
+  const [letterError, setLetterError] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [winnerEmail, setWinnerEmail] = useState(DEFAULT_WINNER_EMAIL);
   const [notSelectedEmail, setNotSelectedEmail] = useState(DEFAULT_NOT_SELECTED_EMAIL);
@@ -144,6 +169,25 @@ export function WinnerSelectionModal({
   const [error, setError] = useState<string | null>(null);
 
   const winner = candidates.find((c) => c.partnerId === winnerId);
+  const notSelectedCount = Math.max(0, recipients.length - 1);
+  const missingLetters = recipients.filter((r) => !letters[r.partnerId]).length;
+  // Winner first, so the two kinds of email are easy to tell apart
+  const sortedRecipients = [...recipients].sort((a, b) => Number(b.partnerId === winnerId) - Number(a.partnerId === winnerId));
+
+  const pickLetter = (partnerId: string, file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "application/pdf") { setLetterError("Surat harus berupa file PDF."); return; }
+    if (file.size > MAX_LETTER_SIZE) { setLetterError(`Ukuran surat maksimal 4 MB: ${file.name}`); return; }
+    setLetterError(null);
+    setLetters((prev) => ({ ...prev, [partnerId]: { file } }));
+  };
+
+  const removeLetter = (partnerId: string) =>
+    setLetters((prev) => {
+      const next = { ...prev };
+      delete next[partnerId];
+      return next;
+    });
 
   const addFiles = (files: FileList | null) => {
     if (!files) return;
@@ -178,6 +222,19 @@ export function WinnerSelectionModal({
         await uploadWinnerDocument(projectId, accessToken, pending[i]);
         setDocs((prev) => prev.filter((x) => x.key !== pending[i].key));
       }
+      const letterIds: string[] = [];
+      const pendingLetters = Object.entries(letters);
+      for (let i = 0; i < pendingLetters.length; i++) {
+        const [partnerId, letter] = pendingLetters[i];
+        let letterId = letter.uploadedId;
+        if (!letterId) {
+          setProgress(`Mengunggah surat ${i + 1} dari ${pendingLetters.length}...`);
+          letterId = await uploadResultLetter(projectId, accessToken, partnerId, letter.file);
+          const uploadedId = letterId;
+          setLetters((prev) => ({ ...prev, [partnerId]: { ...letter, uploadedId } }));
+        }
+        letterIds.push(letterId);
+      }
       setProgress("Menetapkan pemenang dan mengirim email...");
       const res = await api<{ data: any }>(`/projects/${projectId}/announce-winner`, {
         method: "POST",
@@ -187,6 +244,7 @@ export function WinnerSelectionModal({
           notes: notes.trim() || null,
           winnerEmailBody: customOrNull(winnerEmail, DEFAULT_WINNER_EMAIL),
           notSelectedEmailBody: notSelectedCount > 0 ? customOrNull(notSelectedEmail, DEFAULT_NOT_SELECTED_EMAIL) : null,
+          letterIds,
         },
       });
       onAnnounced(res.data);
@@ -367,6 +425,58 @@ export function WinnerSelectionModal({
               )}
             </section>
 
+            {/* 5. Official letter per mitra, attached to its email */}
+            <section>
+              <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">5. Lampiran surat per mitra (opsional)</h3>
+              <p className="mb-3 text-xs text-ptba-gray">
+                Setiap mitra hanya menerima surat yang dipilih di barisnya sendiri, sebagai lampiran email. PDF, maks. 4 MB.
+              </p>
+              <ul className="space-y-2">
+                {sortedRecipients.map((r) => {
+                  const letter = letters[r.partnerId];
+                  const isWinner = r.partnerId === winnerId;
+                  return (
+                    <li key={r.partnerId} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-ptba-light-gray px-3 py-2.5">
+                      <div className="min-w-0 flex-1 basis-48">
+                        <p className="truncate text-sm font-medium text-ptba-charcoal">{r.name}</p>
+                        {winnerId && (
+                          <p className={cn("text-[11px] font-medium", isWinner ? "text-green-700" : "text-[#9B4A4A]")}>
+                            {isWinner ? "Pemenang" : "Tidak Terpilih"}
+                          </p>
+                        )}
+                      </div>
+                      {letter ? (
+                        <div className="flex min-w-0 max-w-full items-center gap-2 rounded-md bg-ptba-section-bg px-2.5 py-1.5 sm:max-w-[60%]">
+                          <Paperclip className="h-3.5 w-3.5 shrink-0 text-ptba-steel-blue" />
+                          <span className="truncate text-xs text-ptba-charcoal" title={letter.file.name}>{letter.file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeLetter(r.partnerId)}
+                            aria-label={`Hapus surat untuk ${r.name}`}
+                            className="shrink-0 rounded p-0.5 text-ptba-gray hover:text-ptba-red"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ptba-light-gray px-3 py-1.5 text-xs font-medium text-ptba-steel-blue focus-within:ring-2 focus-within:ring-ptba-steel-blue/30 hover:bg-ptba-section-bg">
+                          <Upload className="h-3.5 w-3.5" /> Pilih surat
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            aria-label={`Pilih surat untuk ${r.name}`}
+                            className="sr-only"
+                            onChange={(e) => { pickLetter(r.partnerId, e.target.files?.[0]); e.target.value = ""; }}
+                          />
+                        </label>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {letterError && <p className="mt-2 text-xs text-ptba-red">{letterError}</p>}
+            </section>
+
             {error && (
               <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-ptba-red">{error}</p>
             )}
@@ -388,6 +498,34 @@ export function WinnerSelectionModal({
               <li className="flex gap-2"><span aria-hidden="true">•</span>{docs.length > 0 ? `${docs.length} dokumen pendukung akan diunggah.` : "Tidak ada dokumen pendukung yang diunggah."}</li>
               <li className="flex gap-2"><span aria-hidden="true">•</span>Proyek berstatus <strong>Selesai</strong>.</li>
             </ul>
+            <div className="rounded-lg border border-ptba-light-gray">
+              <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Lampiran email</p>
+              <ul className="divide-y divide-ptba-light-gray/70 border-t border-ptba-light-gray">
+                {sortedRecipients.map((r) => {
+                  const letter = letters[r.partnerId];
+                  return (
+                    <li key={r.partnerId} className="px-4 py-2 text-sm">
+                      <p className="font-medium text-ptba-charcoal">
+                        {r.name}{" "}
+                        <span className={cn("text-xs", r.partnerId === winnerId ? "text-green-700" : "text-[#9B4A4A]")}>
+                          ({r.partnerId === winnerId ? "Pemenang" : "Tidak Terpilih"})
+                        </span>
+                      </p>
+                      <p className={cn("flex items-start gap-1.5 text-xs", letter ? "text-ptba-gray" : "text-amber-700")}>
+                        {letter && <Paperclip className="mt-0.5 h-3 w-3 shrink-0" />}
+                        <span className="break-all">{letter ? letter.file.name : "Tanpa lampiran"}</span>
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {missingLetters > 0 && missingLetters < recipients.length && (
+              <div className="flex gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {missingLetters} mitra belum punya surat. Emailnya tetap terkirim tanpa lampiran, dan surat tidak bisa disusulkan lewat aplikasi.
+              </div>
+            )}
             <details className="rounded-lg border border-ptba-light-gray">
               <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
                 Pratinjau email untuk pemenang

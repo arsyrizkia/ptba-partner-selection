@@ -3992,7 +3992,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
           projectId={project.id}
           projectName={project.name}
           candidates={phase2Candidates.map((p) => ({ partnerId: p.id, name: p.name, phase2SubmittedAt: p.phase2SubmittedAt }))}
-          notSelectedCount={Math.max(0, projectPartners.filter((p) => p.isShortlisted).length - 1)}
+          recipients={projectPartners.filter((p) => p.isShortlisted).map((p) => ({ partnerId: p.id, name: p.name }))}
           accessToken={accessToken}
           onClose={() => setShowWinnerModal(false)}
           onAnnounced={() => window.location.reload()}
