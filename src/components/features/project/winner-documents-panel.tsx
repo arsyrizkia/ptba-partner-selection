@@ -28,6 +28,7 @@ export function WinnerDocumentsPanel({
 }) {
   const [docs, setDocs] = useState<WinnerDoc[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
+  const [emailBodies, setEmailBodies] = useState<{ winner: string | null; notSelected: string | null }>({ winner: null, notSelected: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -36,9 +37,10 @@ export function WinnerDocumentsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ notes: string | null; documents: WinnerDoc[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
+      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
       setDocs(res.documents || []);
       setNotes(res.notes);
+      setEmailBodies({ winner: res.winnerEmailBody, notSelected: res.notSelectedEmailBody });
       setError(null);
     } catch (err: any) {
       setError(err?.message || "Gagal memuat dokumen pendukung");
@@ -89,6 +91,28 @@ export function WinnerDocumentsPanel({
           <p className="text-[11px] font-semibold uppercase text-ptba-gray">Catatan</p>
           <p className="mt-1 whitespace-pre-line text-sm text-ptba-charcoal">{notes}</p>
         </div>
+      )}
+
+      {(emailBodies.winner || emailBodies.notSelected) && (
+        <details className="mb-4 rounded-lg border border-ptba-light-gray">
+          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
+            Isi email yang dikirim (teks khusus)
+          </summary>
+          <div className="space-y-3 border-t border-ptba-light-gray px-4 py-3">
+            {emailBodies.winner && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-ptba-gray">Untuk pemenang</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-ptba-charcoal">{emailBodies.winner}</p>
+              </div>
+            )}
+            {emailBodies.notSelected && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-ptba-gray">Untuk mitra tidak terpilih</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-ptba-charcoal">{emailBodies.notSelected}</p>
+              </div>
+            )}
+          </div>
+        </details>
       )}
 
       {loading ? (

@@ -46,6 +46,75 @@ export async function uploadWinnerDocument(
   return res.json();
 }
 
+// Default email text, matching the Indonesian part of the API's default
+// bilingual email. Left unchanged, the API sends that bilingual email;
+// edited, it sends exactly this text (Indonesian only).
+export const DEFAULT_WINNER_EMAIL = `Halo {nama_penerima},
+
+Kami dengan senang hati memberitahukan bahwa {nama_perusahaan} terpilih sebagai pemenang seleksi mitra untuk proyek {nama_proyek}.
+
+Tim PTBA akan menghubungi Anda terkait tahapan selanjutnya. Hasil ini juga dapat dilihat melalui portal PRIMA PTBA.`;
+
+export const DEFAULT_NOT_SELECTED_EMAIL = `Halo {nama_penerima},
+
+Terima kasih atas partisipasi {nama_perusahaan} dalam proses seleksi mitra untuk proyek {nama_proyek}.
+
+Setelah melalui pertimbangan yang menyeluruh, dengan berat hati kami sampaikan bahwa {nama_perusahaan} belum terpilih sebagai pemenang pada proyek ini.
+
+Kami sangat menghargai waktu dan usaha yang telah Anda berikan dalam proses ini. Kami berharap dapat bekerja sama dengan perusahaan Anda di kesempatan lain.`;
+
+const PLACEHOLDERS = ["{nama_penerima}", "{nama_perusahaan}", "{nama_proyek}"];
+
+/** Sends the text only when EBD changed it; otherwise the default email goes out */
+const customOrNull = (text: string, def: string) =>
+  text.trim() && text.trim() !== def.trim() ? text.trim() : null;
+
+function EmailTextField({
+  id,
+  label,
+  hint,
+  value,
+  defaultValue,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  defaultValue: string;
+  onChange: (v: string) => void;
+}) {
+  const edited = value.trim() !== defaultValue.trim();
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-xs font-semibold text-ptba-charcoal">{label}</label>
+        {edited && (
+          <button
+            type="button"
+            onClick={() => onChange(defaultValue)}
+            className="text-[11px] font-medium text-ptba-steel-blue hover:underline"
+          >
+            Kembalikan teks bawaan
+          </button>
+        )}
+      </div>
+      <p className="mb-1.5 text-[11px] text-ptba-gray">{hint}</p>
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={7}
+        maxLength={10000}
+        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm leading-relaxed outline-none focus:border-ptba-steel-blue focus:ring-2 focus:ring-ptba-steel-blue/20"
+      />
+      <p className="mt-1 text-[11px] text-ptba-gray">
+        {edited ? "Teks ini dikirim apa adanya (Bahasa Indonesia)." : "Teks bawaan: email dikirim dwibahasa (Inggris dan Indonesia)."}
+      </p>
+    </div>
+  );
+}
+
 export function WinnerSelectionModal({
   projectId,
   projectName,
@@ -68,6 +137,8 @@ export function WinnerSelectionModal({
   const [winnerId, setWinnerId] = useState<string | null>(candidates.length === 1 ? candidates[0].partnerId : null);
   const [docs, setDocs] = useState<PendingDoc[]>([]);
   const [notes, setNotes] = useState("");
+  const [winnerEmail, setWinnerEmail] = useState(DEFAULT_WINNER_EMAIL);
+  const [notSelectedEmail, setNotSelectedEmail] = useState(DEFAULT_NOT_SELECTED_EMAIL);
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +182,12 @@ export function WinnerSelectionModal({
       const res = await api<{ data: any }>(`/projects/${projectId}/announce-winner`, {
         method: "POST",
         token: accessToken,
-        body: { winnerPartnerId: winnerId, notes: notes.trim() || null },
+        body: {
+          winnerPartnerId: winnerId,
+          notes: notes.trim() || null,
+          winnerEmailBody: customOrNull(winnerEmail, DEFAULT_WINNER_EMAIL),
+          notSelectedEmailBody: notSelectedCount > 0 ? customOrNull(notSelectedEmail, DEFAULT_NOT_SELECTED_EMAIL) : null,
+        },
       });
       onAnnounced(res.data);
     } catch (err) {
@@ -257,6 +333,40 @@ export function WinnerSelectionModal({
               />
             </section>
 
+            {/* 4. Email text */}
+            <section className="space-y-4">
+              <div>
+                <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">4. Isi email</h3>
+                <p className="text-xs text-ptba-gray">
+                  Ubah teks sesuai kebutuhan. Kode berikut diganti otomatis untuk tiap penerima:{" "}
+                  {PLACEHOLDERS.map((ph, i) => (
+                    <span key={ph}>
+                      <code className="rounded bg-ptba-section-bg px-1 py-0.5 text-[11px] text-ptba-navy">{ph}</code>
+                      {i < PLACEHOLDERS.length - 1 ? " " : ""}
+                    </span>
+                  ))}
+                </p>
+              </div>
+              <EmailTextField
+                id="winner-email"
+                label="Email untuk pemenang"
+                hint="Dikirim ke mitra pemenang, bersama tombol Lihat Proyek."
+                value={winnerEmail}
+                defaultValue={DEFAULT_WINNER_EMAIL}
+                onChange={setWinnerEmail}
+              />
+              {notSelectedCount > 0 && (
+                <EmailTextField
+                  id="not-selected-email"
+                  label="Email untuk mitra tidak terpilih"
+                  hint={`Dikirim ke ${notSelectedCount} mitra yang tidak terpilih.`}
+                  value={notSelectedEmail}
+                  defaultValue={DEFAULT_NOT_SELECTED_EMAIL}
+                  onChange={setNotSelectedEmail}
+                />
+              )}
+            </section>
+
             {error && (
               <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-ptba-red">{error}</p>
             )}
@@ -278,6 +388,17 @@ export function WinnerSelectionModal({
               <li className="flex gap-2"><span aria-hidden="true">•</span>{docs.length > 0 ? `${docs.length} dokumen pendukung akan diunggah.` : "Tidak ada dokumen pendukung yang diunggah."}</li>
               <li className="flex gap-2"><span aria-hidden="true">•</span>Proyek berstatus <strong>Selesai</strong>.</li>
             </ul>
+            <details className="rounded-lg border border-ptba-light-gray">
+              <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ptba-steel-blue">
+                Pratinjau email untuk pemenang
+              </summary>
+              <p className="whitespace-pre-wrap border-t border-ptba-light-gray px-4 py-3 text-sm leading-relaxed text-ptba-charcoal">
+                {winnerEmail
+                  .replaceAll("{nama_perusahaan}", winner?.name ?? "")
+                  .replaceAll("{nama_proyek}", projectName)
+                  .replaceAll("{nama_penerima}", "[nama kontak mitra]")}
+              </p>
+            </details>
             <div className="flex gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               Tindakan ini tidak dapat dibatalkan. Email langsung terkirim ke mitra.
@@ -301,7 +422,7 @@ export function WinnerSelectionModal({
               </button>
               <button
                 onClick={() => { setError(null); setStep("confirm"); }}
-                disabled={!winnerId}
+                disabled={!winnerId || !winnerEmail.trim() || (notSelectedCount > 0 && !notSelectedEmail.trim())}
                 className="inline-flex items-center gap-2 rounded-lg bg-ptba-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-ptba-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Lanjut
