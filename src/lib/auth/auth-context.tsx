@@ -45,6 +45,21 @@ function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+/**
+ * Forget which popups were closed, so the announcement banner and the Phase 2
+ * result popup show again on every login (but not on every page refresh).
+ */
+function resetSeenPopups() {
+  const clear = (store: Storage, prefix: string) =>
+    Object.keys(store).filter((k) => k.startsWith(prefix)).forEach((k) => store.removeItem(k));
+  try {
+    clear(localStorage, "phase2_result_seen_");
+    clear(sessionStorage, "popup_dismissed_");
+  } catch {
+    // ignore
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(getStoredUser);
   const [accessToken, setAccessToken] = useState<string | null>(getStoredToken);
@@ -92,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       partnerId: res.user.partnerId ?? undefined,
     };
 
+    resetSeenPopups();
     setUser(u);
     setAccessToken(res.accessToken);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
@@ -102,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setAuthUser = useCallback((u: User, token: string, refreshToken: string) => {
+    resetSeenPopups();
     setUser(u);
     setAccessToken(token);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(u));

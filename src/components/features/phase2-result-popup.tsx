@@ -18,8 +18,8 @@ interface ResultApp {
 const seenKey = (appId: string) => `phase2_result_seen_${appId}`;
 
 /**
- * Shows the Phase 2 result (winner / not selected) once per application,
- * the first time the mitra opens the portal after the winner is announced.
+ * Shows the Phase 2 result (winner / not selected) once per login for each
+ * application; the auth context clears the seen keys on every login.
  */
 export default function Phase2ResultPopup() {
   const { accessToken, role } = useAuth();
