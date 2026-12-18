@@ -76,6 +76,7 @@ function MitraLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, role } = useAuth();
   const { isPreview, previewAppId } = useMitraPreview();
+  const [resultPopupDone, setResultPopupDone] = useState(false);
 
   const previewMatch = isPreview ? pathname.match(PREVIEW_PATH) : null;
   const allowed = !!user && (role === "mitra" || !!previewMatch);
@@ -107,8 +108,9 @@ function MitraLayoutInner({ children }: { children: React.ReactNode }) {
     <MitraIntlProvider>
       <div className="min-h-screen bg-ptba-off-white">
         <MitraNavbar />
-        <PopupBanner />
-        <Phase2ResultPopup />
+        {/* The promo banner waits until the Phase 2 result popup is done */}
+        <Phase2ResultPopup onDone={() => setResultPopupDone(true)} />
+        {resultPopupDone && <PopupBanner />}
         <main className="mx-auto max-w-7xl pt-16 p-6">{children}</main>
       </div>
     </MitraIntlProvider>

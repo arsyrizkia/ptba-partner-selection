@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Trophy, Handshake, X } from "lucide-react";
@@ -20,15 +20,19 @@ const seenKey = (appId: string) => `phase2_result_seen_${appId}`;
 /**
  * Shows the Phase 2 result (winner / not selected) once per application,
  * the first time the mitra opens the portal after the winner is announced.
+ * `onDone` fires once there is nothing (left) to show, so the layout can
+ * hold back other popups until then instead of stacking them.
  */
-export default function Phase2ResultPopup() {
+export default function Phase2ResultPopup({ onDone }: { onDone?: () => void } = {}) {
   const { accessToken, role } = useAuth();
   const router = useRouter();
   const t = useTranslations("phase2Result");
-  const [queue, setQueue] = useState<ResultApp[]>([]);
+  const [queue, setQueue] = useState<ResultApp[] | null>(null);
+  const doneRef = useRef(false);
 
   useEffect(() => {
-    if (!accessToken || role !== "mitra") return;
+    if (role && role !== "mitra") { setQueue([]); return; }
+    if (!accessToken) return;
     api<{ applications: any[] }>("/applications", { token: accessToken })
       .then((res) => {
         const unseen = (res.applications || []).filter(
@@ -38,15 +42,22 @@ export default function Phase2ResultPopup() {
         );
         setQueue(unseen);
       })
-      .catch(() => {});
+      .catch(() => setQueue([]));
   }, [accessToken, role]);
 
-  const current = queue[0];
+  useEffect(() => {
+    if (queue && queue.length === 0 && !doneRef.current) {
+      doneRef.current = true;
+      onDone?.();
+    }
+  }, [queue, onDone]);
+
+  const current = queue?.[0];
   if (!current) return null;
 
   const dismiss = () => {
     localStorage.setItem(seenKey(current.id), "1");
-    setQueue((prev) => prev.slice(1));
+    setQueue((prev) => (prev ? prev.slice(1) : prev));
   };
 
   const isWinner = current.phase2_result === "Pemenang";
