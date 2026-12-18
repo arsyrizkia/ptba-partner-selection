@@ -1,13 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 
-export default function PopupBanner({ alwaysShow = false }: { alwaysShow?: boolean } = {}) {
+/**
+ * `onDone` fires once the banner is closed, or when there is none to show, so
+ * the layout can hold back other popups until then instead of stacking them.
+ */
+export default function PopupBanner({ alwaysShow = false, onDone }: { alwaysShow?: boolean; onDone?: () => void } = {}) {
   const { accessToken } = useAuth();
   const [banner, setBanner] = useState<{ id: string; title: string; imageUrl: string; linkUrl?: string | null } | null>(null);
   const [visible, setVisible] = useState(false);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
   useEffect(() => {
     const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002/api";
@@ -16,15 +22,15 @@ export default function PopupBanner({ alwaysShow = false }: { alwaysShow?: boole
     fetch(`${API_BASE}/banners/active`, { headers })
       .then((res) => res.json())
       .then((data) => {
-        if (!data.banner) return;
+        if (!data.banner) { onDoneRef.current?.(); return; }
         if (!alwaysShow) {
           const dismissed = sessionStorage.getItem(`popup_dismissed_${data.banner.id}`);
-          if (dismissed) return;
+          if (dismissed) { onDoneRef.current?.(); return; }
         }
         setBanner(data.banner);
         setVisible(true);
       })
-      .catch(() => {});
+      .catch(() => onDoneRef.current?.());
   }, [accessToken, alwaysShow]);
 
   const handleClose = () => {
@@ -32,6 +38,7 @@ export default function PopupBanner({ alwaysShow = false }: { alwaysShow?: boole
       sessionStorage.setItem(`popup_dismissed_${banner.id}`, "1");
     }
     setVisible(false);
+    onDoneRef.current?.();
   };
 
   if (!visible || !banner) return null;
