@@ -501,7 +501,7 @@ export default function MitraProjectDetailPage() {
               <div className={cn(
                 "rounded-lg p-4 text-center",
                 isWinner ? "bg-green-50 border border-green-200" :
-                isNotSelected ? "bg-red-50/70 border border-red-200/70" :
+                isNotSelected ? "bg-[#FBF3F3] border border-[#EBD0D0]" :
                 application.status === "Shortlisted" ? "bg-green-50 border border-green-200" :
                 application.status === "Ditolak" ? "bg-red-50 border border-red-200" :
                 "bg-ptba-steel-blue/5 border border-ptba-steel-blue/20"
@@ -509,7 +509,7 @@ export default function MitraProjectDetailPage() {
                 <p className={cn(
                   "text-lg font-bold",
                   isWinner ? "text-green-800" :
-                  isNotSelected ? "text-red-800" :
+                  isNotSelected ? "text-[#9B4A4A]" :
                   application.status === "Shortlisted" ? "text-green-700" :
                   application.status === "Ditolak" ? "text-ptba-red" : "text-ptba-steel-blue"
                 )}>
