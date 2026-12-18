@@ -70,6 +70,18 @@ async function tryRefreshToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+/**
+ * A working token after `usedToken` got a 401. A long form keeps the token it
+ * was rendered with, so every later request in the same submit would refresh
+ * again, hit the refresh rate limit and log the user out halfway. If the
+ * session already has a newer token, use that one first.
+ */
+async function getNewerToken(usedToken: string): Promise<string | null> {
+  const stored = typeof window === "undefined" ? null : localStorage.getItem(TOKEN_KEY);
+  if (stored && stored !== usedToken) return stored;
+  return tryRefreshToken();
+}
+
 function forceLogout() {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
@@ -138,11 +150,17 @@ export async function api<T = unknown>(
       !path.includes("/auth/refresh") &&
       !path.includes("/auth/login")
     ) {
-      // Token expired — try auto-refresh
-      const newToken = await tryRefreshToken();
+      // Token expired — retry with a newer one
+      const newToken = await getNewerToken(options.token);
       if (newToken) {
-        // Retry with new token
-        return await rawFetch<T>(path, { ...options, token: newToken });
+        try {
+          return await rawFetch<T>(path, { ...options, token: newToken });
+        } catch (retryErr) {
+          if (!(retryErr instanceof ApiClientError) || retryErr.status !== 401) throw retryErr;
+          // The stored token had expired too
+          const refreshed = await tryRefreshToken();
+          if (refreshed) return await rawFetch<T>(path, { ...options, token: refreshed });
+        }
       }
       // Refresh failed — force logout
       forceLogout();
@@ -174,8 +192,14 @@ export async function fetchWithAuth(
 
   const res = await doFetch(token);
   if (res.status === 401) {
-    const newToken = await tryRefreshToken();
-    if (newToken) return doFetch(newToken);
+    const newToken = await getNewerToken(token);
+    if (newToken) {
+      const retried = await doFetch(newToken);
+      if (retried.status !== 401) return retried;
+      // The stored token had expired too
+      const refreshed = await tryRefreshToken();
+      if (refreshed) return doFetch(refreshed);
+    }
     forceLogout();
   }
   return res;
