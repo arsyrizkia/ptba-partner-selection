@@ -56,7 +56,7 @@
       "Dikirim": "Submitted",
       "Dalam Review": "Under Review",
       "Shortlisted": "Phase 1 Passed",
-      "Terpilih": "Winner",
+      "Terpilih": "Selected",
       "Ditolak": "Not Passed",
       "Diterima": "Accepted",
       "Diunggah": "Uploaded",
@@ -82,7 +82,7 @@
       "phase2_registration": "PQ - Registration",
       "phase2_evaluation": "PQ - Detailed Evaluation",
       "phase2_approval": "PQ - Approval",
-      "phase2_announcement": "PQ - Winner Announcement",
+      "phase2_announcement": "PQ - Selection Result",
       "phase2_approved": "PQ - Approved",
       "phase3_registration": "Proposal & FRP - Registration",
       "phase3_evaluation": "Proposal & FRP - Evaluation & Ranking",
@@ -797,15 +797,19 @@
     "login": "Sign In"
   },
   "phase2Result": {
-    "winnerTitle": "Congratulations! You Have Been Selected",
-    "winnerBody": "{company} has been selected as the winner of the partner selection for {project}. The PTBA team will contact you regarding the next steps.",
-    "notSelectedTitle": "Partner Selection Result",
-    "notSelectedBody": "Thank you for the participation of {company} in {project}. After careful consideration, your company has not been selected as the winner. We hope to work with you on future opportunities.",
+    "winnerTitle": "Congratulations!",
+    "winnerSubtitle": "You Have Been Selected as a Strategic Partner",
+    "winnerBody": "{company} has been selected as the strategic partner for the {project} project.",
+    "winnerNext": "PTBA will contact your company regarding the next steps of the partnership process.",
+    "notSelectedTitle": "Strategic Partner Selection Result",
+    "notSelectedThanks": "PTBA sincerely appreciates the participation and commitment of {company} throughout the Strategic Partner Selection Process for the {project} project.",
+    "notSelectedBody": "Following the completion of the evaluation process, we regret to inform you that your company has not been selected as the strategic partner for this project.",
+    "notSelectedClosing": "We look forward to potential opportunities for future collaboration.",
     "viewProject": "View Project",
     "close": "Close",
-    "winnerStatus": "Selected as Winner",
+    "winnerStatus": "Selected Strategic Partner",
     "notSelectedStatus": "Not Selected",
-    "winnerNote": "Congratulations! Your company has been selected as the winner of this project.",
-    "notSelectedNote": "Thank you for your participation. Your company has not been selected as the winner of this project."
+    "winnerNote": "Congratulations! Your company has been selected as the strategic partner for this project.",
+    "notSelectedNote": "The strategic partner selection process has been completed. We sincerely appreciate your company's participation and look forward to future opportunities for collaboration."
   }
 }

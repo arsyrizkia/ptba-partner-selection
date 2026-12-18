@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { FolderKanban, FileCheck, BarChart3, ArrowRight, Loader2, Clock, CheckCircle2, XCircle, Inbox, Trophy, MinusCircle } from "lucide-react";
+import { FolderKanban, FileCheck, BarChart3, ArrowRight, Loader2, Clock, CheckCircle2, XCircle, Inbox, MinusCircle } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useAuth } from "@/lib/auth/auth-context";
 import { api, projectApi } from "@/lib/api/client";
@@ -25,7 +25,7 @@ const STATUS_ICON: Record<string, typeof Clock> = {
   Dikirim: Clock,
   "Dalam Review": Clock,
   Shortlisted: CheckCircle2,
-  Terpilih: Trophy,
+  Terpilih: CheckCircle2,
   Ditolak: XCircle,
   notSelected: MinusCircle,
 };

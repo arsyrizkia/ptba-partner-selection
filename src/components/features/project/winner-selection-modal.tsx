@@ -88,29 +88,29 @@ const EMAIL_LANGS: { value: EmailLang; label: string }[] = [
 const DEFAULT_WINNER_EMAIL: EmailText = {
   en: `Hello {nama_penerima},
 
-We are pleased to inform you that {nama_perusahaan} has been selected as the winner of the partner selection for the project {nama_proyek}.
+We are pleased to inform you that {nama_perusahaan} has been selected as the strategic partner for the project {nama_proyek}.
 
-The PTBA team will contact you regarding the next steps. You can also view the result on the PRIMA PTBA portal.`,
+PTBA will contact your company regarding the next steps of the partnership process. You can also view the result on the PRIMA PTBA portal.`,
   id: `Halo {nama_penerima},
 
-Kami dengan senang hati memberitahukan bahwa {nama_perusahaan} terpilih sebagai pemenang seleksi mitra untuk proyek {nama_proyek}.
+Kami dengan senang hati memberitahukan bahwa {nama_perusahaan} terpilih sebagai mitra strategis untuk proyek {nama_proyek}.
 
-Tim PTBA akan menghubungi Anda terkait tahapan selanjutnya. Hasil ini juga dapat dilihat melalui portal PRIMA PTBA.`,
+PTBA akan menghubungi perusahaan Anda terkait tahapan kemitraan selanjutnya. Hasil ini juga dapat dilihat melalui portal PRIMA PTBA.`,
 };
 
 const DEFAULT_NOT_SELECTED_EMAIL: EmailText = {
   en: `Hello {nama_penerima},
 
-Thank you for the participation of {nama_perusahaan} in the partner selection for the project {nama_proyek}.
+Thank you for the participation of {nama_perusahaan} in the strategic partner selection for the project {nama_proyek}.
 
-After careful consideration, we regret to inform you that {nama_perusahaan} has not been selected as the winner of this project.
+After careful consideration, we regret to inform you that {nama_perusahaan} has not been selected as the strategic partner for this project.
 
 We greatly appreciate the time and effort you have invested in this process. We hope to work with your company on future opportunities.`,
   id: `Halo {nama_penerima},
 
-Terima kasih atas partisipasi {nama_perusahaan} dalam proses seleksi mitra untuk proyek {nama_proyek}.
+Terima kasih atas partisipasi {nama_perusahaan} dalam proses seleksi mitra strategis untuk proyek {nama_proyek}.
 
-Setelah melalui pertimbangan yang menyeluruh, dengan berat hati kami sampaikan bahwa {nama_perusahaan} belum terpilih sebagai pemenang pada proyek ini.
+Setelah melalui pertimbangan yang menyeluruh, dengan berat hati kami sampaikan bahwa {nama_perusahaan} belum terpilih sebagai mitra strategis untuk proyek ini.
 
 Kami sangat menghargai waktu dan usaha yang telah Anda berikan dalam proses ini. Kami berharap dapat bekerja sama dengan perusahaan Anda di kesempatan lain.`,
 };

@@ -344,7 +344,7 @@ export default function MitraDocumentsPage() {
           {application.phase === "phase2"
             ? `${locale === "en" ? "Phase 2 submitted" : "Fase 2 dikirim"}: ${formatDate(application.phase2_submitted_at || application.updated_at)} · ${locale === "en" ? "Phase 1 submitted" : "Fase 1 diajukan"}: ${formatDate(application.applied_at)}`
             : t("submittedAt", { date: formatDate(application.applied_at) })}
-          {" · "}{tc("status.label")}: {tc(`status.${application.status}`)}
+          {" · "}{tc("status.label")}: {tc(`status.${application.phase2_result === "Tidak Terpilih" ? "notSelected" : application.status}`)}
         </p>
       </div>
 

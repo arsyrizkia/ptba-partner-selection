@@ -526,7 +526,7 @@ export default function MitraProjectDetailPage() {
                     {isWinner ? tr("winnerNote") : tr("notSelectedNote")}
                   </p>
                 )}
-                {(() => {
+                {!isNotSelected && (() => {
                   const fmt = (d: string) => `${new Date(d).toLocaleDateString(dateLocale)} ${new Date(d).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })}`;
                   // Once Phase 2 docs are in, the latest submission is Phase 2 — applied_at is the Phase 1 date
                   if (application.phase === "phase2") {
@@ -536,9 +536,11 @@ export default function MitraProjectDetailPage() {
                         <p className="mt-1 text-xs text-ptba-gray">
                           {locale === "en" ? "Phase 2 submitted" : "Fase 2 dikirim"}: {fmt(phase2At)}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-ptba-gray/80">
-                          {locale === "en" ? "Phase 1 submitted" : "Fase 1 diajukan"}: {fmt(application.applied_at)}
-                        </p>
+                        {!isWinner && (
+                          <p className="mt-0.5 text-[11px] text-ptba-gray/80">
+                            {locale === "en" ? "Phase 1 submitted" : "Fase 1 diajukan"}: {fmt(application.applied_at)}
+                          </p>
+                        )}
                       </>
                     );
                   }
