@@ -56,11 +56,12 @@
       "Dikirim": "Submitted",
       "Dalam Review": "Under Review",
       "Shortlisted": "Phase 1 Passed",
-      "Terpilih": "Selected",
+      "Terpilih": "Winner",
       "Ditolak": "Not Passed",
       "Diterima": "Accepted",
       "Diunggah": "Uploaded",
-      "Draft": "Draft"
+      "Draft": "Draft",
+      "notSelected": "Not Selected"
     },
     "typeLabels": {
       "mining": "Mining",
@@ -81,7 +82,7 @@
       "phase2_registration": "PQ - Registration",
       "phase2_evaluation": "PQ - Detailed Evaluation",
       "phase2_approval": "PQ - Approval",
-      "phase2_announcement": "PQ - Announcement",
+      "phase2_announcement": "PQ - Winner Announcement",
       "phase2_approved": "PQ - Approved",
       "phase3_registration": "Proposal & FRP - Registration",
       "phase3_evaluation": "Proposal & FRP - Evaluation & Ranking",
@@ -794,5 +795,17 @@
     },
     "alreadyHaveAccount": "Already have an account?",
     "login": "Sign In"
+  },
+  "phase2Result": {
+    "winnerTitle": "Congratulations! You Have Been Selected",
+    "winnerBody": "{company} has been selected as the winner of the partner selection for {project}. The PTBA team will contact you regarding the next steps.",
+    "notSelectedTitle": "Partner Selection Result",
+    "notSelectedBody": "Thank you for the participation of {company} in {project}. After careful consideration, your company has not been selected as the winner. We hope to work with you on future opportunities.",
+    "viewProject": "View Project",
+    "close": "Close",
+    "winnerStatus": "Selected as Winner",
+    "notSelectedStatus": "Not Selected",
+    "winnerNote": "Congratulations! Your company has been selected as the winner of this project.",
+    "notSelectedNote": "Thank you for your participation. Your company has not been selected as the winner of this project."
   }
 }

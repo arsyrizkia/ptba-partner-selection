@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { FolderKanban, FileCheck, BarChart3, ArrowRight, Loader2, Clock, CheckCircle2, XCircle, Inbox } from "lucide-react";
+import { FolderKanban, FileCheck, BarChart3, ArrowRight, Loader2, Clock, CheckCircle2, XCircle, Inbox, Trophy, MinusCircle } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useAuth } from "@/lib/auth/auth-context";
 import { api, projectApi } from "@/lib/api/client";
@@ -14,7 +14,8 @@ const STATUS_STYLE: Record<string, string> = {
   Dikirim: "bg-ptba-steel-blue/10 text-ptba-steel-blue border border-ptba-steel-blue/20",
   "Dalam Review": "bg-amber-50 text-amber-600 border border-amber-200",
   Shortlisted: "bg-green-50 text-green-700 border border-green-200",
-  Terpilih: "bg-green-100 text-green-700 border border-green-200",
+  Terpilih: "bg-ptba-gold/15 text-ptba-navy border border-ptba-gold/40",
+  notSelected: "bg-gray-100 text-gray-600 border border-gray-200",
   Ditolak: "bg-red-50 text-red-600 border border-red-200",
   Diterima: "bg-green-50 text-green-700 border border-green-200",
 };
@@ -24,8 +25,9 @@ const STATUS_ICON: Record<string, typeof Clock> = {
   Dikirim: Clock,
   "Dalam Review": Clock,
   Shortlisted: CheckCircle2,
-  Terpilih: CheckCircle2,
+  Terpilih: Trophy,
   Ditolak: XCircle,
+  notSelected: MinusCircle,
 };
 
 export default function MitraDashboardPage() {
@@ -134,7 +136,10 @@ export default function MitraDashboardPage() {
         ) : (
           <div className="space-y-3">
             {applications.map((app) => {
-              const Icon = STATUS_ICON[app.status] || Clock;
+              // Mitra that lost the Phase 2 selection are 'Ditolak' too, but are
+              // shown "Tidak Terpilih" rather than "Tidak Lolos"
+              const statusKey = app.phase2_result === "Tidak Terpilih" ? "notSelected" : app.status;
+              const Icon = STATUS_ICON[statusKey] || Clock;
               return (
                 <button
                   key={app.id}
@@ -153,10 +158,10 @@ export default function MitraDashboardPage() {
                     </div>
                     <span className={cn(
                       "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium shrink-0",
-                      STATUS_STYLE[app.status] || STATUS_STYLE.Dikirim
+                      STATUS_STYLE[statusKey] || STATUS_STYLE.Dikirim
                     )}>
                       <Icon className="h-3 w-3" />
-                      {tc(`status.${app.status}`)}
+                      {tc(`status.${statusKey}`)}
                     </span>
                   </div>
                 </button>

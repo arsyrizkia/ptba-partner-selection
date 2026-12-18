@@ -39,6 +39,7 @@ export default function MitraProjectDetailPage() {
   const { isPreview, previewAppId, withPreview } = useMitraPreview();
   const t = useTranslations("projectDetail");
   const tc = useTranslations("common");
+  const tr = useTranslations("phase2Result");
   const { locale } = useLocale();
 
   const [project, setProject] = useState<any>(null);
@@ -120,6 +121,9 @@ export default function MitraProjectDetailPage() {
   const isPhase3 = false; // 2-phase system — Phase 3 removed
   const isShortlisted = application?.status === "Shortlisted";
   const isPassedPhase2 = application?.status === "Diterima" || application?.status === "Terpilih";
+  // Phase 2 result, set when EBD announces the winner
+  const isWinner = application?.phase2_result === "Pemenang";
+  const isNotSelected = application?.phase2_result === "Tidak Terpilih";
   // Phase 2 documents submitted and awaiting evaluation
   const isPhase2Submitted = application?.phase === "phase2" && application?.status === "Dikirim";
   // Mitra yang gagal (Tidak Lolos / Ditolak) tidak boleh melihat FAQ
@@ -203,12 +207,12 @@ export default function MitraProjectDetailPage() {
         {project.phase && project.phase !== "published" && (
           <div className="mt-4">
             <div className="flex items-center justify-end text-xs text-white/70 mb-1.5">
-              <span className="font-semibold text-white">{Math.round((project.currentStep / (project.totalSteps || 11)) * 100)}%</span>
+              <span className="font-semibold text-white">{Math.round((project.currentStep / (project.totalSteps || 10)) * 100)}%</span>
             </div>
             <div className="h-2 rounded-full bg-white/20 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-white/90 to-ptba-gold transition-all duration-500"
-                style={{ width: `${Math.round((project.currentStep / (project.totalSteps || 11)) * 100)}%` }}
+                style={{ width: `${Math.round((project.currentStep / (project.totalSteps || 10)) * 100)}%` }}
               />
             </div>
             <div className="mt-1.5 flex justify-between text-[10px] text-white/50">
@@ -496,19 +500,32 @@ export default function MitraProjectDetailPage() {
               <h3 className="text-sm font-semibold text-ptba-charcoal mb-3">{t("yourApplicationStatus")}</h3>
               <div className={cn(
                 "rounded-lg p-4 text-center",
+                isWinner ? "bg-ptba-gold/10 border border-ptba-gold/40" :
+                isNotSelected ? "bg-ptba-section-bg border border-ptba-light-gray" :
                 application.status === "Shortlisted" ? "bg-green-50 border border-green-200" :
                 application.status === "Ditolak" ? "bg-red-50 border border-red-200" :
                 "bg-ptba-steel-blue/5 border border-ptba-steel-blue/20"
               )}>
                 <p className={cn(
                   "text-lg font-bold",
+                  isWinner ? "text-ptba-navy" :
+                  isNotSelected ? "text-ptba-charcoal" :
                   application.status === "Shortlisted" ? "text-green-700" :
                   application.status === "Ditolak" ? "text-ptba-red" : "text-ptba-steel-blue"
                 )}>
-                  {isPhase2Submitted
+                  {isWinner
+                    ? tr("winnerStatus")
+                    : isNotSelected
+                    ? tr("notSelectedStatus")
+                    : isPhase2Submitted
                     ? (locale === "en" ? "Phase 2 Documents Submitted" : "Dokumen Fase 2 Dikirim")
                     : tc(`status.${application.status}`)}
                 </p>
+                {(isWinner || isNotSelected) && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-ptba-gray">
+                    {isWinner ? tr("winnerNote") : tr("notSelectedNote")}
+                  </p>
+                )}
                 {(() => {
                   const fmt = (d: string) => `${new Date(d).toLocaleDateString(dateLocale)} ${new Date(d).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })}`;
                   // Once Phase 2 docs are in, the latest submission is Phase 2 — applied_at is the Phase 1 date
@@ -550,7 +567,7 @@ export default function MitraProjectDetailPage() {
                     {t("continueToPhase2")}
                   </button>
                 )}
-                {(isPhase2Submitted || isPassedPhase2) && (
+                {(isPhase2Submitted || isPassedPhase2 || (isNotSelected && application.phase === "phase2")) && (
                   <button
                     onClick={() => router.push(withPreview(`/mitra/projects/${projectId}/phase2`))}
                     className="w-full rounded-lg border border-ptba-navy px-4 py-2 text-sm font-medium text-ptba-navy hover:bg-ptba-navy/5 transition-colors"

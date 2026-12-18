@@ -56,11 +56,12 @@
       "Dikirim": "Dikirim",
       "Dalam Review": "Dalam Review",
       "Shortlisted": "Lolos Fase 1",
-      "Terpilih": "Terpilih",
+      "Terpilih": "Pemenang",
       "Ditolak": "Tidak Lolos",
       "Diterima": "Diterima",
       "Diunggah": "Diunggah",
-      "Draft": "Draft"
+      "Draft": "Draft",
+      "notSelected": "Tidak Terpilih"
     },
     "typeLabels": {
       "mining": "Pertambangan",
@@ -81,7 +82,7 @@
       "phase2_registration": "PQ - Pendaftaran",
       "phase2_evaluation": "PQ - Evaluasi Detail",
       "phase2_approval": "PQ - Persetujuan",
-      "phase2_announcement": "PQ - Pengumuman",
+      "phase2_announcement": "PQ - Pengumuman Pemenang",
       "phase2_approved": "PQ - Disetujui",
       "phase3_registration": "Proposal & FRP - Pendaftaran",
       "phase3_evaluation": "Proposal & FRP - Evaluasi & Peringkat",
@@ -794,5 +795,17 @@
     },
     "alreadyHaveAccount": "Sudah punya akun?",
     "login": "Masuk"
+  },
+  "phase2Result": {
+    "winnerTitle": "Selamat! Anda Terpilih sebagai Pemenang",
+    "winnerBody": "{company} terpilih sebagai pemenang seleksi mitra untuk proyek {project}. Tim PTBA akan menghubungi Anda terkait tahapan selanjutnya.",
+    "notSelectedTitle": "Hasil Seleksi Mitra",
+    "notSelectedBody": "Terima kasih atas partisipasi {company} pada proyek {project}. Setelah melalui pertimbangan yang menyeluruh, perusahaan Anda belum terpilih sebagai pemenang. Kami berharap dapat bekerja sama di kesempatan lain.",
+    "viewProject": "Lihat Proyek",
+    "close": "Tutup",
+    "winnerStatus": "Terpilih sebagai Pemenang",
+    "notSelectedStatus": "Tidak Terpilih",
+    "winnerNote": "Selamat! Perusahaan Anda terpilih sebagai pemenang proyek ini.",
+    "notSelectedNote": "Terima kasih atas partisipasi Anda. Perusahaan Anda belum terpilih sebagai pemenang proyek ini."
   }
 }

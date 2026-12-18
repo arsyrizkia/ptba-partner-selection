@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Trophy, Handshake, X } from "lucide-react";
+import { useAuth } from "@/lib/auth/auth-context";
+import { api } from "@/lib/api/client";
+
+interface ResultApp {
+  id: string;
+  project_id: string;
+  project_name: string;
+  partner_name: string;
+  phase2_result: "Pemenang" | "Tidak Terpilih";
+}
+
+const seenKey = (appId: string) => `phase2_result_seen_${appId}`;
+
+/**
+ * Shows the Phase 2 result (winner / not selected) once per application,
+ * the first time the mitra opens the portal after the winner is announced.
+ */
+export default function Phase2ResultPopup() {
+  const { accessToken, role } = useAuth();
+  const router = useRouter();
+  const t = useTranslations("phase2Result");
+  const [queue, setQueue] = useState<ResultApp[]>([]);
+
+  useEffect(() => {
+    if (!accessToken || role !== "mitra") return;
+    api<{ applications: any[] }>("/applications", { token: accessToken })
+      .then((res) => {
+        const unseen = (res.applications || []).filter(
+          (a: any) =>
+            (a.phase2_result === "Pemenang" || a.phase2_result === "Tidak Terpilih") &&
+            !localStorage.getItem(seenKey(a.id)),
+        );
+        setQueue(unseen);
+      })
+      .catch(() => {});
+  }, [accessToken, role]);
+
+  const current = queue[0];
+  if (!current) return null;
+
+  const dismiss = () => {
+    localStorage.setItem(seenKey(current.id), "1");
+    setQueue((prev) => prev.slice(1));
+  };
+
+  const isWinner = current.phase2_result === "Pemenang";
+  const values = { company: current.partner_name, project: current.project_name };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="phase2-result-title">
+      <div className="fixed inset-0 bg-black/50" onClick={dismiss} aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className={isWinner ? "h-1.5 bg-ptba-gold" : "h-1.5 bg-ptba-navy"} />
+        <button
+          onClick={dismiss}
+          aria-label={t("close")}
+          className="absolute right-3 top-4 rounded-lg p-1.5 text-ptba-gray hover:bg-ptba-section-bg hover:text-ptba-charcoal"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <div className="px-7 pb-7 pt-8 text-center">
+          <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isWinner ? "bg-ptba-gold/15" : "bg-ptba-section-bg"}`}>
+            {isWinner
+              ? <Trophy className="h-8 w-8 text-ptba-gold" aria-hidden="true" />
+              : <Handshake className="h-8 w-8 text-ptba-navy" aria-hidden="true" />}
+          </div>
+          <h2 id="phase2-result-title" className="text-xl font-bold text-ptba-navy">
+            {isWinner ? t("winnerTitle") : t("notSelectedTitle")}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-ptba-charcoal">
+            {isWinner ? t("winnerBody", values) : t("notSelectedBody", values)}
+          </p>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+            <button
+              onClick={dismiss}
+              className="flex-1 rounded-lg border border-ptba-light-gray px-4 py-2.5 text-sm font-medium text-ptba-gray hover:bg-ptba-section-bg"
+            >
+              {t("close")}
+            </button>
+            <button
+              onClick={() => { const pid = current.project_id; dismiss(); router.push(`/mitra/projects/${pid}`); }}
+              className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold ${isWinner ? "bg-ptba-gold text-ptba-charcoal hover:bg-ptba-gold-light" : "bg-ptba-navy text-white hover:bg-ptba-navy/90"}`}
+            >
+              {t("viewProject")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

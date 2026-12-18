@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import {
+  Trophy,
   ArrowLeft,
   ArrowRight,
   Plus,
@@ -56,6 +57,8 @@ import { api, projectApi, authApi, downloadDocument, fetchWithAuth, sendDraftRem
 import { PROJECT_STEPS, PHASE1_STEPS, PHASE2_STEPS, PHASE3_STEPS } from "@/lib/constants/project-steps";
 import { DOCUMENT_TYPES } from "@/lib/constants/document-types";
 import { FilePreviewOverlay } from "@/components/ui/file-preview-overlay";
+import { WinnerSelectionModal } from "@/components/features/project/winner-selection-modal";
+import { WinnerDocumentsPanel } from "@/components/features/project/winner-documents-panel";
 import { NextIntlClientProvider } from "next-intl";
 import idMessages from "@/messages/id.json";
 
@@ -152,9 +155,9 @@ function phaseLabel(phase?: string): string {
     phase1_announcement: "Fase 1 - Pengumuman Shortlist",
     phase1_approved: "Fase 1 - Disetujui Ketua Tim",
     phase2_registration: "Fase 2 - Pendaftaran",
-    phase2_evaluation: "Fase 2 - Evaluasi Tahap 2",
+    phase2_evaluation: "Fase 2 - Penetapan Pemenang",
     phase2_approval: "Fase 2 - Persetujuan",
-    phase2_announcement: "Fase 2 - Pengumuman",
+    phase2_announcement: "Fase 2 - Pemenang Diumumkan",
     phase2_approved: "Fase 2 - Disetujui",
     completed: "Selesai",
     cancelled: "Dibatalkan",
@@ -862,9 +865,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
   };
 
   // Workflow state — must be declared before any conditional returns
-  const [showPersetujuanModal, setShowPersetujuanModal] = useState(false);
-  const [selectedMitra, setSelectedMitra] = useState<string[]>([]);
-  const [persetujuanNotes, setPersetujuanNotes] = useState("");
+  const [showWinnerModal, setShowWinnerModal] = useState(false);
   const [showPhase2Modal, setShowPhase2Modal] = useState(false);
   const [phase2Deadline, setPhase2Deadline] = useState(() => {
     const d = new Date();
@@ -1173,41 +1174,14 @@ function AdminProjectDetailPage({ id }: { id: string }) {
   const canEditPic = role === "super_admin" || isCreator;
   const isPhase1Approved = project.phase === "phase1_approved" || project.phase === "phase1_announcement";
 
-  const allEvalsComplete = projectPartners.length > 0 && projectPartners.every(
-    (p) => p.hasTechnicalEval && p.hasFinancialEval && p.hasLegalEval && p.hasRiskEval
-  );
-
-  const partnerScores = projectPartners.map((p: any) => ({
-    ...p,
-    totalScore: 0,
-    grade: "-",
-    technicalScore: 0,
-    financialScore: 0,
-    financialGrade: "-",
-    legalStatus: "-",
-    riskLevel: "-",
-  }));
+  // Phase 2 winner selection: candidates are shortlisted mitra that sent
+  // Phase 2 documents; every other shortlisted mitra becomes "Tidak Terpilih"
+  const canAnnounceWinner = isAdmin && (role === "super_admin" || role === "ebd");
+  const phase2Candidates = projectPartners.filter((p) => p.isShortlisted && p.phase === "phase2");
+  const winnerPartner = project.winnerId ? projectPartners.find((p) => p.id === project.winnerId) : null;
 
   const handleCloseRegistration = () => {
     setShowCloseRegModal(true);
-  };
-
-  const toggleMitraSelection = (partnerId: string) => {
-    setSelectedMitra((prev) =>
-      prev.includes(partnerId) ? prev.filter((id) => id !== partnerId) : [...prev, partnerId]
-    );
-  };
-
-  const handleSubmitPersetujuan = () => {
-    if (selectedMitra.length === 0) {
-      alert("Pilih minimal 1 mitra yang direkomendasikan.");
-      return;
-    }
-    const names = selectedMitra.map((mid) => projectPartners.find((p) => p.id === mid)?.name).join(", ");
-    alert(`Persetujuan berhasil diajukan ke Ketua Tim.\nMitra direkomendasikan: ${names}`);
-    setShowPersetujuanModal(false);
-    setSelectedMitra([]);
-    setPersetujuanNotes("");
   };
 
   function getEvalLink(partnerId: string): string {
@@ -1725,29 +1699,22 @@ function AdminProjectDetailPage({ id }: { id: string }) {
                 {actionLoading ? "Memproses..." : "Tutup Pendaftaran Fase 2"}
               </button>
             )}
-            {isPhase2 && project.phase !== "phase2_registration" && (
-              <>
-                {allEvalsComplete ? (
-                  <div className="inline-flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 px-4 py-2 text-sm font-medium text-green-700">
-                    <ShieldCheck className="h-4 w-4" />
-                    Semua Evaluasi Selesai
-                  </div>
-                ) : (
-                  <div className="inline-flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm font-medium text-amber-700">
-                    <AlertTriangle className="h-4 w-4" />
-                    Evaluasi Belum Lengkap
-                  </div>
-                )}
-                {allEvalsComplete && project.status === "Berjalan" && (
-                  <button
-                    onClick={() => setShowPersetujuanModal(true)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-ptba-gold px-4 py-2 text-sm font-bold text-ptba-charcoal shadow-sm hover:bg-ptba-gold-light transition-colors"
-                  >
-                    <Send className="h-4 w-4" />
-                    Ajukan Persetujuan Ketua Tim
-                  </button>
-                )}
-              </>
+            {project.phase === "phase2_evaluation" && canAnnounceWinner && (
+              <button
+                onClick={() => setShowWinnerModal(true)}
+                disabled={phase2Candidates.length === 0}
+                title={phase2Candidates.length === 0 ? "Belum ada mitra yang mengirim dokumen Fase 2" : undefined}
+                className="inline-flex items-center gap-2 rounded-lg bg-ptba-gold px-4 py-2 text-sm font-bold text-ptba-charcoal shadow-sm hover:bg-ptba-gold-light transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trophy className="h-4 w-4" />
+                Tetapkan Pemenang
+              </button>
+            )}
+            {project.phase === "phase2_announcement" && (
+              <div className="inline-flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 px-4 py-2 text-sm font-medium text-green-700">
+                <Trophy className="h-4 w-4" />
+                Pemenang: {winnerPartner?.name ?? "-"}
+              </div>
             )}
           </div>
         )}
@@ -1765,7 +1732,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
               <p className="text-xs text-ptba-gray truncate">{PROJECT_STEPS[project.currentStep - 1]?.description ?? ""}</p>
             </div>
             <span className="text-xs font-semibold text-ptba-navy shrink-0">
-              {Math.round((project.currentStep / (project.totalSteps || 11)) * 100)}%
+              {Math.round((project.currentStep / (project.totalSteps || 10)) * 100)}%
             </span>
             </div>
 
@@ -1773,7 +1740,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
             <div className="relative h-2 rounded-full bg-ptba-light-gray overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-ptba-navy to-ptba-steel-blue transition-all duration-500"
-                style={{ width: `${Math.round((project.currentStep / (project.totalSteps || 11)) * 100)}%` }}
+                style={{ width: `${Math.round((project.currentStep / (project.totalSteps || 10)) * 100)}%` }}
               />
             </div>
 
@@ -2336,14 +2303,47 @@ function AdminProjectDetailPage({ id }: { id: string }) {
           )}
 
           {/* Fase 2 after registration closes (phase2_evaluation onward): only
-              mitra that actually sent Phase 2 documents. Per-division scoring
-              isn't built yet, so no Teknis/Keuangan/Hukum/Risiko columns. */}
+              mitra that actually sent Phase 2 documents. There is no
+              per-division scoring in Phase 2: EBD picks the winner directly. */}
           {isPhase2 && project.phase !== "phase2_registration" && (() => {
             const shortlisted = projectPartners.filter((p) => p.isShortlisted);
             const phase2Submitters = shortlisted.filter((p) => p.phase === "phase2");
             const notSubmitted = shortlisted.filter((p) => p.phase !== "phase2");
+            const isAnnounced = project.phase === "phase2_announcement";
+            const showWinnerDocs = role !== "konsultan" && (isAnnounced ? true : canAnnounceWinner);
             return (
               <div className="space-y-3">
+                {isAnnounced && (
+                  <div className="flex flex-wrap items-center gap-4 rounded-xl border border-ptba-gold/40 bg-ptba-gold/5 px-5 py-4">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-ptba-gold/20">
+                      <Trophy className="h-5 w-5 text-ptba-gold" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium uppercase tracking-wide text-ptba-gray">Pemenang Proyek</p>
+                      <p className="text-lg font-bold text-ptba-navy">{winnerPartner?.name ?? "-"}</p>
+                      {project.winnerAnnouncedAt && (
+                        <p className="text-xs text-ptba-gray">Diumumkan {formatWibDateTime(project.winnerAnnouncedAt)}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {project.phase === "phase2_evaluation" && canAnnounceWinner && phase2Submitters.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ptba-gold/40 bg-ptba-gold/5 px-4 py-3">
+                    <p className="text-sm text-ptba-charcoal">
+                      Pendaftaran Fase 2 sudah ditutup. Tinjau dokumen mitra di bawah, lalu tetapkan pemenang.
+                    </p>
+                    <button
+                      onClick={() => setShowWinnerModal(true)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-ptba-gold px-4 py-2 text-sm font-bold text-ptba-charcoal hover:bg-ptba-gold-light transition-colors"
+                    >
+                      <Trophy className="h-4 w-4" />
+                      Tetapkan Pemenang
+                    </button>
+                  </div>
+                )}
+                {showWinnerDocs && accessToken && (
+                  <WinnerDocumentsPanel projectId={project.id} accessToken={accessToken} canManage={canAnnounceWinner} />
+                )}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg bg-ptba-steel-blue/5 border border-ptba-steel-blue/20 px-4 py-2.5">
                   <FileText className="h-4 w-4 text-ptba-steel-blue" />
                   <span className="text-sm font-medium text-ptba-steel-blue">Fase 2: Mitra yang Mengirim Dokumen</span>
@@ -2360,7 +2360,18 @@ function AdminProjectDetailPage({ id }: { id: string }) {
                       partner={partner}
                       accessToken={accessToken}
                       requiredDocs={phase2RequiredDocs}
-                      actions={<PreviewAsMitraButton applicationId={partner.applicationId} />}
+                      actions={
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isAnnounced && (partner.id === project.winnerId ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-700">
+                              <Trophy className="h-3 w-3" /> Pemenang
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">Tidak Terpilih</span>
+                          ))}
+                          <PreviewAsMitraButton applicationId={partner.applicationId} />
+                        </div>
+                      }
                     />
                   ))
                 )}
@@ -3975,122 +3986,17 @@ function AdminProjectDetailPage({ id }: { id: string }) {
         </div>
       )}
 
-      {/* Persetujuan Modal */}
-      {showPersetujuanModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
-            <div className="border-b border-ptba-light-gray px-6 py-4">
-              <h2 className="text-lg font-bold text-ptba-charcoal">Ajukan Persetujuan ke Ketua Tim</h2>
-              <p className="text-sm text-ptba-gray">Pilih mitra yang direkomendasikan untuk proyek {project.name}</p>
-            </div>
-            <div className="max-h-[400px] overflow-y-auto px-6 py-4">
-              <div className="space-y-3">
-                {partnerScores.map((partner, index) => {
-                  const isSelected = selectedMitra.includes(partner.id);
-                  return (
-                    <label
-                      key={partner.id}
-                      className={cn(
-                        "flex items-start gap-4 rounded-xl border-2 p-4 cursor-pointer transition-all",
-                        isSelected ? "border-ptba-gold bg-ptba-gold/5" : "border-ptba-light-gray hover:border-ptba-steel-blue/30"
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleMitraSelection(partner.id)}
-                        className="mt-1 h-4 w-4 rounded border-ptba-light-gray text-ptba-gold focus:ring-ptba-gold/20"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className={cn(
-                              "flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
-                              index === 0 ? "bg-ptba-gold/20 text-ptba-gold" :
-                              index === 1 ? "bg-gray-200 text-gray-600" : "bg-ptba-light-gray text-ptba-gray"
-                            )}>
-                              {index + 1}
-                            </span>
-                            <div>
-                              <p className="font-semibold text-ptba-charcoal">{partner.name}</p>
-                              <p className="text-xs text-ptba-gray">{partner.code}</p>
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="text-lg font-bold text-ptba-navy">{partner.totalScore.toFixed(1)}</p>
-                            <span className={cn(
-                              "inline-block rounded-full px-2 py-0.5 text-[10px] font-bold",
-                              partner.grade === "A" ? "bg-green-100 text-green-700" :
-                              partner.grade === "B" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
-                            )}>
-                              Grade {partner.grade}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="mt-2 grid grid-cols-4 gap-2">
-                          <div className="rounded-lg bg-ptba-off-white px-2 py-1.5 text-center">
-                            <p className="text-[10px] text-ptba-gray">Teknis</p>
-                            <p className="text-xs font-semibold text-ptba-charcoal">{partner.technicalScore.toFixed(1)}/5</p>
-                          </div>
-                          <div className="rounded-lg bg-ptba-off-white px-2 py-1.5 text-center">
-                            <p className="text-[10px] text-ptba-gray">Keuangan</p>
-                            <p className="text-xs font-semibold text-ptba-charcoal">{partner.financialScore.toFixed(1)}</p>
-                          </div>
-                          <div className="rounded-lg bg-ptba-off-white px-2 py-1.5 text-center">
-                            <p className="text-[10px] text-ptba-gray">Hukum</p>
-                            <p className={cn("text-xs font-semibold",
-                              partner.legalStatus === "Lulus" ? "text-green-600" :
-                              partner.legalStatus === "Bersyarat" ? "text-amber-600" : "text-red-600"
-                            )}>{partner.legalStatus}</p>
-                          </div>
-                          <div className="rounded-lg bg-ptba-off-white px-2 py-1.5 text-center">
-                            <p className="text-[10px] text-ptba-gray">Risiko</p>
-                            <p className={cn("text-xs font-semibold",
-                              partner.riskLevel === "Rendah" ? "text-green-600" :
-                              partner.riskLevel === "Sedang" ? "text-amber-600" : "text-red-600"
-                            )}>{partner.riskLevel}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-              <div className="mt-4">
-                <label className="mb-1 block text-sm font-medium text-ptba-charcoal">Catatan untuk Ketua Tim (opsional)</label>
-                <textarea
-                  placeholder="Tambahkan catatan atau justifikasi rekomendasi..."
-                  value={persetujuanNotes}
-                  onChange={(e) => setPersetujuanNotes(e.target.value)}
-                  className="w-full rounded-lg border border-ptba-light-gray bg-ptba-off-white px-3 py-2.5 text-sm outline-none focus:border-ptba-steel-blue focus:ring-2 focus:ring-ptba-steel-blue/20 min-h-[80px] resize-y"
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between border-t border-ptba-light-gray px-6 py-4">
-              <p className="text-sm text-ptba-gray">
-                {selectedMitra.length > 0 ? `${selectedMitra.length} mitra dipilih` : "Belum ada mitra dipilih"}
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setShowPersetujuanModal(false); setSelectedMitra([]); setPersetujuanNotes(""); }}
-                  className="rounded-lg border border-ptba-navy px-4 py-2 text-sm font-medium text-ptba-navy hover:bg-ptba-navy/5 transition-colors"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={handleSubmitPersetujuan}
-                  disabled={selectedMitra.length === 0}
-                  className="rounded-lg bg-ptba-gold px-4 py-2 text-sm font-bold text-ptba-charcoal shadow-sm hover:bg-ptba-gold-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="flex items-center gap-2">
-                    <Send className="h-4 w-4" />
-                    Ajukan ke Ketua Tim
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Phase 2 winner selection */}
+      {showWinnerModal && accessToken && (
+        <WinnerSelectionModal
+          projectId={project.id}
+          projectName={project.name}
+          candidates={phase2Candidates.map((p) => ({ partnerId: p.id, name: p.name, phase2SubmittedAt: p.phase2SubmittedAt }))}
+          notSelectedCount={Math.max(0, projectPartners.filter((p) => p.isShortlisted).length - 1)}
+          accessToken={accessToken}
+          onClose={() => setShowWinnerModal(false)}
+          onAnnounced={() => window.location.reload()}
+        />
       )}
 
       {/* Image Lightbox */}

@@ -69,9 +69,9 @@ function phaseInfo(phase?: string): { label: string; color: string } | null {
   if (phase.startsWith("phase2")) {
     const sub2: Record<string, string> = {
       phase2_registration: "FRP · Pendaftaran",
-      phase2_evaluation: "FRP · Evaluasi",
+      phase2_evaluation: "FRP · Penetapan Pemenang",
       phase2_approval: "FRP · Persetujuan",
-      phase2_announcement: "FRP · Pengumuman",
+      phase2_announcement: "FRP · Pemenang Diumumkan",
       phase2_approved: "FRP",
     };
     return { label: sub2[phase] ?? "FRP", color: "bg-ptba-steel-blue/10 text-ptba-steel-blue border-ptba-steel-blue/20" };
@@ -264,12 +264,12 @@ export default function ProjectsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {filtered.map((project) => {
-            const pct = Math.round((project.currentStep / (project.totalSteps || 11)) * 100);
+            const pct = Math.round((project.currentStep / (project.totalSteps || 10)) * 100);
             const pi = phaseInfo(project.phase);
             const isP1 = project.phase?.startsWith("phase1");
             const isP2 = project.phase?.startsWith("phase2");
             const isCompleted = project.phase === "completed";
-            const totalSteps = project.totalSteps || 11;
+            const totalSteps = project.totalSteps || 10;
             const p1Steps = 6;
             const p2Steps = totalSteps - p1Steps;
             const p1Filled = Math.min(project.currentStep, p1Steps);

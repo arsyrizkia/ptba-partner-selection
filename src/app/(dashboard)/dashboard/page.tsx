@@ -109,9 +109,9 @@ const PHASE_LABELS: Record<string, string> = {
   phase1_approved: "Fase 1 Disetujui",
   phase1_announcement: "Pengumuman Fase 1",
   phase2_registration: "Pendaftaran Fase 2",
-  phase2_evaluation: "Evaluasi Fase 2",
+  phase2_evaluation: "Penetapan Pemenang",
   phase2_approval: "Persetujuan Fase 2",
-  phase2_announcement: "Pengumuman",
+  phase2_announcement: "Pemenang Diumumkan",
   completed: "Selesai",
 };
 

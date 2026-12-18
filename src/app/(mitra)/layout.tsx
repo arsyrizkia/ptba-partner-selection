@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils/cn";
 import { useMitraPreview } from "@/lib/hooks/use-mitra-preview";
 import MitraNavbar from "@/components/layout/mitra-navbar";
 import PopupBanner from "@/components/features/popup-banner";
+import Phase2ResultPopup from "@/components/features/phase2-result-popup";
 import { MitraIntlProvider } from "@/components/providers/mitra-intl-provider";
 
 // Mitra pages an internal PIC may open in read-only preview mode
@@ -107,6 +108,7 @@ function MitraLayoutInner({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-ptba-off-white">
         <MitraNavbar />
         <PopupBanner />
+        <Phase2ResultPopup />
         <main className="mx-auto max-w-7xl pt-16 p-6">{children}</main>
       </div>
     </MitraIntlProvider>
