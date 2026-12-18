@@ -1156,6 +1156,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
       hasEvaluation: !!evaluation && evaluation.is_finalized,
       phase: a.phase,
       isShortlisted: shortlistedIds.has(a.partner_id),
+      phase2Result: a.phase2_result,
       documents: allDocs,
       docComplete: allDocs.filter((d: any) => d.file_key).length,
       docTotal: allDocs.length,
@@ -2367,7 +2368,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
                               <Trophy className="h-3 w-3" /> Pemenang
                             </span>
                           ) : (
-                            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">Tidak Terpilih</span>
+                            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">{partner.phase2Result === "Gugur" ? "Gugur" : "Tidak Terpilih"}</span>
                           ))}
                           <PreviewAsMitraButton applicationId={partner.applicationId} />
                         </div>
@@ -3992,7 +3993,7 @@ function AdminProjectDetailPage({ id }: { id: string }) {
           projectId={project.id}
           projectName={project.name}
           candidates={phase2Candidates.map((p) => ({ partnerId: p.id, name: p.name, phase2SubmittedAt: p.phase2SubmittedAt }))}
-          recipients={projectPartners.filter((p) => p.isShortlisted).map((p) => ({ partnerId: p.id, name: p.name }))}
+          partners={projectPartners.filter((p) => p.isShortlisted).map((p) => ({ partnerId: p.id, name: p.name, submittedPhase2: p.phase === "phase2" }))}
           accessToken={accessToken}
           onClose={() => setShowWinnerModal(false)}
           onAnnounced={() => window.location.reload()}

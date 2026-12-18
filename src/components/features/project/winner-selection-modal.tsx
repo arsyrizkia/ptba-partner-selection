@@ -19,11 +19,14 @@ export interface WinnerCandidate {
   phase2SubmittedAt?: string | null;
 }
 
-/** Every mitra that gets a result email: the candidates plus shortlisted mitra without Phase 2 documents */
-export interface ResultRecipient {
+/** Every mitra still in the running: the candidates plus shortlisted mitra without Phase 2 documents */
+export interface RunningPartner {
   partnerId: string;
   name: string;
+  submittedPhase2: boolean;
 }
+
+const NOT_SUBMITTED_REASON = "Tidak mengirim dokumen Fase 2";
 
 interface PendingLetter {
   file: File;
@@ -142,7 +145,7 @@ export function WinnerSelectionModal({
   projectId,
   projectName,
   candidates,
-  recipients,
+  partners,
   accessToken,
   onClose,
   onAnnounced,
@@ -150,8 +153,8 @@ export function WinnerSelectionModal({
   projectId: string;
   projectName: string;
   candidates: WinnerCandidate[];
-  /** Everyone but the winner is marked "Tidak Terpilih" */
-  recipients: ResultRecipient[];
+  /** Everyone but the winner ends up either "Tidak Terpilih" (emailed) or "Gugur" (not emailed) */
+  partners: RunningPartner[];
   accessToken: string;
   onClose: () => void;
   onAnnounced: (project: any) => void;
@@ -161,6 +164,11 @@ export function WinnerSelectionModal({
   const [docs, setDocs] = useState<PendingDoc[]>([]);
   const [letters, setLetters] = useState<Record<string, PendingLetter>>({});
   const [letterError, setLetterError] = useState<string | null>(null);
+  // Ruled-out mitra with the internal reason. Mitra that never sent Phase 2
+  // documents start here; EBD can still move them back
+  const [disqualified, setDisqualified] = useState<Record<string, string>>(() =>
+    Object.fromEntries(partners.filter((p) => !p.submittedPhase2).map((p) => [p.partnerId, NOT_SUBMITTED_REASON])),
+  );
   const [notes, setNotes] = useState("");
   const [winnerEmail, setWinnerEmail] = useState(DEFAULT_WINNER_EMAIL);
   const [notSelectedEmail, setNotSelectedEmail] = useState(DEFAULT_NOT_SELECTED_EMAIL);
@@ -169,7 +177,21 @@ export function WinnerSelectionModal({
   const [error, setError] = useState<string | null>(null);
 
   const winner = candidates.find((c) => c.partnerId === winnerId);
-  const notSelectedCount = Math.max(0, recipients.length - 1);
+  const isDisqualified = (partnerId: string) => partnerId !== winnerId && partnerId in disqualified;
+  const others = partners.filter((p) => p.partnerId !== winnerId);
+  const droppedPartners = partners.filter((p) => isDisqualified(p.partnerId));
+  const recipients = partners.filter((p) => !isDisqualified(p.partnerId));
+  const missingReason = droppedPartners.some((p) => !disqualified[p.partnerId].trim());
+  const notSelectedCount = recipients.filter((p) => p.partnerId !== winnerId).length;
+
+  const markDisqualified = (p: RunningPartner) =>
+    setDisqualified((prev) => (p.partnerId in prev ? prev : { ...prev, [p.partnerId]: p.submittedPhase2 ? "" : NOT_SUBMITTED_REASON }));
+  const unmarkDisqualified = (partnerId: string) =>
+    setDisqualified((prev) => {
+      const next = { ...prev };
+      delete next[partnerId];
+      return next;
+    });
   const missingLetters = recipients.filter((r) => !letters[r.partnerId]).length;
   // Winner first, so the two kinds of email are easy to tell apart
   const sortedRecipients = [...recipients].sort((a, b) => Number(b.partnerId === winnerId) - Number(a.partnerId === winnerId));
@@ -223,7 +245,7 @@ export function WinnerSelectionModal({
         setDocs((prev) => prev.filter((x) => x.key !== pending[i].key));
       }
       const letterIds: string[] = [];
-      const pendingLetters = Object.entries(letters);
+      const pendingLetters = Object.entries(letters).filter(([partnerId]) => recipients.some((r) => r.partnerId === partnerId));
       for (let i = 0; i < pendingLetters.length; i++) {
         const [partnerId, letter] = pendingLetters[i];
         let letterId = letter.uploadedId;
@@ -245,6 +267,8 @@ export function WinnerSelectionModal({
           winnerEmailBody: customOrNull(winnerEmail, DEFAULT_WINNER_EMAIL),
           notSelectedEmailBody: notSelectedCount > 0 ? customOrNull(notSelectedEmail, DEFAULT_NOT_SELECTED_EMAIL) : null,
           letterIds,
+          disqualified: droppedPartners.map((p) => ({ partnerId: p.partnerId, reason: disqualified[p.partnerId].trim() })),
+          emailPartnerIds: recipients.map((r) => r.partnerId),
         },
       });
       onAnnounced(res.data);
@@ -295,7 +319,8 @@ export function WinnerSelectionModal({
                     <label
                       key={c.partnerId}
                       className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 transition-colors",
+                        "flex items-center gap-3 rounded-xl border-2 px-4 py-3 transition-colors",
+                        isDisqualified(c.partnerId) ? "cursor-not-allowed opacity-60" : "cursor-pointer",
                         winnerId === c.partnerId
                           ? "border-ptba-gold bg-ptba-gold/5"
                           : "border-ptba-light-gray hover:border-ptba-steel-blue/40",
@@ -306,6 +331,7 @@ export function WinnerSelectionModal({
                         name="winner"
                         value={c.partnerId}
                         checked={winnerId === c.partnerId}
+                        disabled={isDisqualified(c.partnerId)}
                         onChange={() => setWinnerId(c.partnerId)}
                         className="h-4 w-4 accent-ptba-navy"
                       />
@@ -318,15 +344,73 @@ export function WinnerSelectionModal({
                         )}
                       </div>
                       {winnerId === c.partnerId && <Trophy className="h-4 w-4 text-ptba-gold" />}
+                      {isDisqualified(c.partnerId) && <span className="text-xs font-medium text-[#9B4A4A]">Gugur</span>}
                     </label>
                   ))}
                 </div>
               )}
             </section>
 
-            {/* 2. Supporting documents */}
+            {/* 2. Everyone else: not selected (emailed) or ruled out (not emailed) */}
+            {winnerId && others.length > 0 && (
+              <section>
+                <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">2. Status mitra lain</h3>
+                <p className="mb-3 text-xs text-ptba-gray">
+                  <strong>Tidak Terpilih</strong> menerima email hasil. <strong>Gugur</strong> tidak menerima email, surat, atau popup, dan di portal tampil sebagai Tidak Lolos.
+                </p>
+                <ul className="space-y-2">
+                  {others.map((p) => {
+                    const dropped = isDisqualified(p.partnerId);
+                    return (
+                      <li key={p.partnerId} className="rounded-lg border border-ptba-light-gray px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                          <div className="min-w-0 flex-1 basis-48">
+                            <p className="text-sm font-medium text-ptba-charcoal">{p.name}</p>
+                            {!p.submittedPhase2 && <p className="text-[11px] text-ptba-gray">{NOT_SUBMITTED_REASON}</p>}
+                          </div>
+                          <div role="radiogroup" aria-label={`Status ${p.name}`} className="flex gap-4">
+                            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ptba-charcoal">
+                              <input
+                                type="radio"
+                                name={`status-${p.partnerId}`}
+                                checked={!dropped}
+                                onChange={() => unmarkDisqualified(p.partnerId)}
+                                className="h-4 w-4 accent-ptba-navy"
+                              />
+                              Tidak Terpilih
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ptba-charcoal">
+                              <input
+                                type="radio"
+                                name={`status-${p.partnerId}`}
+                                checked={dropped}
+                                onChange={() => markDisqualified(p)}
+                                className="h-4 w-4 accent-ptba-navy"
+                              />
+                              Gugur
+                            </label>
+                          </div>
+                        </div>
+                        {dropped && (
+                          <input
+                            aria-label={`Alasan ${p.name} gugur`}
+                            value={disqualified[p.partnerId]}
+                            onChange={(e) => setDisqualified((prev) => ({ ...prev, [p.partnerId]: e.target.value }))}
+                            maxLength={2000}
+                            placeholder="Alasan gugur (wajib, hanya terlihat internal PTBA)"
+                            className="mt-2 w-full rounded-md border border-gray-200 px-2.5 py-1.5 text-sm outline-none focus:border-ptba-steel-blue"
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {/* 3. Supporting documents */}
             <section>
-              <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">2. Dokumen pendukung (opsional)</h3>
+              <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">3. Dokumen pendukung (opsional)</h3>
               <p className="mb-3 text-xs text-ptba-gray">
                 BAST, bukti pendukung, atau dokumen lain. Hanya dapat dilihat tim internal PTBA, tidak oleh mitra. Dokumen juga bisa ditambahkan setelah pengumuman.
               </p>
@@ -376,10 +460,10 @@ export function WinnerSelectionModal({
               </label>
             </section>
 
-            {/* 3. Notes */}
+            {/* 4. Notes */}
             <section>
               <label htmlFor="winner-notes" className="mb-1 block text-sm font-semibold text-ptba-charcoal">
-                3. Catatan internal (opsional)
+                4. Catatan internal (opsional)
               </label>
               <textarea
                 id="winner-notes"
@@ -391,10 +475,10 @@ export function WinnerSelectionModal({
               />
             </section>
 
-            {/* 4. Email text */}
+            {/* 5. Email text */}
             <section className="space-y-4">
               <div>
-                <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">4. Isi email</h3>
+                <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">5. Isi email</h3>
                 <p className="text-xs text-ptba-gray">
                   Ubah teks sesuai kebutuhan. Kode berikut diganti otomatis untuk tiap penerima:{" "}
                   {PLACEHOLDERS.map((ph, i) => (
@@ -425,9 +509,9 @@ export function WinnerSelectionModal({
               )}
             </section>
 
-            {/* 5. Official letter per mitra, attached to its email */}
+            {/* 6. Official letter per mitra, attached to its email */}
             <section>
-              <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">5. Lampiran surat per mitra (opsional)</h3>
+              <h3 className="mb-1 text-sm font-semibold text-ptba-charcoal">6. Lampiran surat per mitra (opsional)</h3>
               <p className="mb-3 text-xs text-ptba-gray">
                 Setiap mitra hanya menerima surat yang dipilih di barisnya sendiri, sebagai lampiran email. PDF, maks. 4 MB.
               </p>
@@ -477,6 +561,10 @@ export function WinnerSelectionModal({
               {letterError && <p className="mt-2 text-xs text-ptba-red">{letterError}</p>}
             </section>
 
+            {missingReason && (
+              <p className="text-xs text-amber-700">Isi alasan untuk setiap mitra yang gugur sebelum melanjutkan.</p>
+            )}
+
             {error && (
               <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-ptba-red">{error}</p>
             )}
@@ -495,11 +583,17 @@ export function WinnerSelectionModal({
                   ? <span><strong>{notSelectedCount} mitra lain</strong> diberi status <strong>Tidak Terpilih</strong> dan menerima email pemberitahuan.</span>
                   : <span>Tidak ada mitra lain yang akan diberi status Tidak Terpilih.</span>}
               </li>
+              {droppedPartners.length > 0 && (
+                <li className="flex gap-2">
+                  <span aria-hidden="true">•</span>
+                  <span><strong>{droppedPartners.length} mitra</strong> dinyatakan <strong>Gugur</strong> dan <strong>tidak menerima email</strong>.</span>
+                </li>
+              )}
               <li className="flex gap-2"><span aria-hidden="true">•</span>{docs.length > 0 ? `${docs.length} dokumen pendukung akan diunggah.` : "Tidak ada dokumen pendukung yang diunggah."}</li>
               <li className="flex gap-2"><span aria-hidden="true">•</span>Proyek berstatus <strong>Selesai</strong>.</li>
             </ul>
             <div className="rounded-lg border border-ptba-light-gray">
-              <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Lampiran email</p>
+              <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Menerima email ({recipients.length})</p>
               <ul className="divide-y divide-ptba-light-gray/70 border-t border-ptba-light-gray">
                 {sortedRecipients.map((r) => {
                   const letter = letters[r.partnerId];
@@ -520,6 +614,19 @@ export function WinnerSelectionModal({
                 })}
               </ul>
             </div>
+            {droppedPartners.length > 0 && (
+              <div className="rounded-lg border border-ptba-light-gray">
+                <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Gugur, tidak menerima email ({droppedPartners.length})</p>
+                <ul className="divide-y divide-ptba-light-gray/70 border-t border-ptba-light-gray">
+                  {droppedPartners.map((p) => (
+                    <li key={p.partnerId} className="px-4 py-2 text-sm">
+                      <p className="font-medium text-ptba-charcoal">{p.name}</p>
+                      <p className="text-xs text-ptba-gray">Alasan: {disqualified[p.partnerId]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {missingLetters > 0 && missingLetters < recipients.length && (
               <div className="flex gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -560,7 +667,7 @@ export function WinnerSelectionModal({
               </button>
               <button
                 onClick={() => { setError(null); setStep("confirm"); }}
-                disabled={!winnerId || !winnerEmail.trim() || (notSelectedCount > 0 && !notSelectedEmail.trim())}
+                disabled={!winnerId || missingReason || !winnerEmail.trim() || (notSelectedCount > 0 && !notSelectedEmail.trim())}
                 className="inline-flex items-center gap-2 rounded-lg bg-ptba-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-ptba-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Lanjut

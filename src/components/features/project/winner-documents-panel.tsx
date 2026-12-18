@@ -23,6 +23,12 @@ interface SentLetter {
   url: string | null;
 }
 
+interface DisqualifiedPartner {
+  partnerId: string;
+  partnerName: string;
+  reason: string;
+}
+
 const MAX_SEND_CHECKS = 4;
 
 const categoryLabel = (c: string) => WINNER_DOC_CATEGORIES.find((x) => x.value === c)?.label ?? "Lainnya";
@@ -38,6 +44,7 @@ export function WinnerDocumentsPanel({
 }) {
   const [docs, setDocs] = useState<WinnerDoc[]>([]);
   const [letters, setLetters] = useState<SentLetter[]>([]);
+  const [disqualified, setDisqualified] = useState<DisqualifiedPartner[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
   const [emailBodies, setEmailBodies] = useState<{ winner: string | null; notSelected: string | null }>({ winner: null, notSelected: null });
   const [loading, setLoading] = useState(true);
@@ -48,9 +55,10 @@ export function WinnerDocumentsPanel({
 
   const load = useCallback(async () => {
     try {
-      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[]; letters?: SentLetter[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
+      const res = await api<{ notes: string | null; winnerEmailBody: string | null; notSelectedEmailBody: string | null; documents: WinnerDoc[]; letters?: SentLetter[]; disqualified?: DisqualifiedPartner[] }>(`/projects/${projectId}/winner-documents`, { token: accessToken });
       setDocs(res.documents || []);
       setLetters(res.letters || []);
+      setDisqualified(res.disqualified || []);
       setNotes(res.notes);
       setEmailBodies({ winner: res.winnerEmailBody, notSelected: res.notSelectedEmailBody });
       setError(null);
@@ -135,6 +143,20 @@ export function WinnerDocumentsPanel({
             )}
           </div>
         </details>
+      )}
+
+      {disqualified.length > 0 && (
+        <div className="mb-4 rounded-lg border border-ptba-light-gray">
+          <p className="px-4 py-2.5 text-sm font-medium text-ptba-charcoal">Mitra gugur (tidak menerima email)</p>
+          <ul className="divide-y divide-ptba-light-gray/70 border-t border-ptba-light-gray">
+            {disqualified.map((d) => (
+              <li key={d.partnerId} className="px-4 py-2.5">
+                <p className="text-sm font-medium text-ptba-charcoal">{d.partnerName}</p>
+                <p className="text-xs text-ptba-gray">Alasan: {d.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {letters.length > 0 && (

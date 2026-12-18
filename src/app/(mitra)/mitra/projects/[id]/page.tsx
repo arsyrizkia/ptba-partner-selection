@@ -567,7 +567,7 @@ export default function MitraProjectDetailPage() {
                     {t("continueToPhase2")}
                   </button>
                 )}
-                {(isPhase2Submitted || isPassedPhase2 || (isNotSelected && application.phase === "phase2")) && (
+                {(isPhase2Submitted || isPassedPhase2 || ((isNotSelected || application.status === "Ditolak") && application.phase === "phase2")) && (
                   <button
                     onClick={() => router.push(withPreview(`/mitra/projects/${projectId}/phase2`))}
                     className="w-full rounded-lg border border-ptba-navy px-4 py-2 text-sm font-medium text-ptba-navy hover:bg-ptba-navy/5 transition-colors"
