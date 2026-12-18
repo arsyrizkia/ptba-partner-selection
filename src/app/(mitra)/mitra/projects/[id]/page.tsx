@@ -500,16 +500,16 @@ export default function MitraProjectDetailPage() {
               <h3 className="text-sm font-semibold text-ptba-charcoal mb-3">{t("yourApplicationStatus")}</h3>
               <div className={cn(
                 "rounded-lg p-4 text-center",
-                isWinner ? "bg-ptba-gold/10 border border-ptba-gold/40" :
-                isNotSelected ? "bg-ptba-section-bg border border-ptba-light-gray" :
+                isWinner ? "bg-green-50 border border-green-200" :
+                isNotSelected ? "bg-red-50/70 border border-red-200/70" :
                 application.status === "Shortlisted" ? "bg-green-50 border border-green-200" :
                 application.status === "Ditolak" ? "bg-red-50 border border-red-200" :
                 "bg-ptba-steel-blue/5 border border-ptba-steel-blue/20"
               )}>
                 <p className={cn(
                   "text-lg font-bold",
-                  isWinner ? "text-ptba-navy" :
-                  isNotSelected ? "text-ptba-charcoal" :
+                  isWinner ? "text-green-800" :
+                  isNotSelected ? "text-red-800" :
                   application.status === "Shortlisted" ? "text-green-700" :
                   application.status === "Ditolak" ? "text-ptba-red" : "text-ptba-steel-blue"
                 )}>

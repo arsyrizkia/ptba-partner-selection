@@ -14,8 +14,8 @@ const STATUS_STYLE: Record<string, string> = {
   Dikirim: "bg-ptba-steel-blue/10 text-ptba-steel-blue border border-ptba-steel-blue/20",
   "Dalam Review": "bg-amber-50 text-amber-600 border border-amber-200",
   Shortlisted: "bg-green-50 text-green-700 border border-green-200",
-  Terpilih: "bg-ptba-gold/15 text-ptba-navy border border-ptba-gold/40",
-  notSelected: "bg-gray-100 text-gray-600 border border-gray-200",
+  Terpilih: "bg-green-50 text-green-800 border border-green-200",
+  notSelected: "bg-red-50/70 text-red-800 border border-red-200/70",
   Ditolak: "bg-red-50 text-red-600 border border-red-200",
   Diterima: "bg-green-50 text-green-700 border border-green-200",
 };

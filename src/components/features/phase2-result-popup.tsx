@@ -67,7 +67,7 @@ export default function Phase2ResultPopup({ onDone }: { onDone?: () => void } = 
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="phase2-result-title">
       <div className="fixed inset-0 bg-black/50" onClick={dismiss} aria-hidden="true" />
       <div className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className={isWinner ? "h-1.5 bg-ptba-gold" : "h-1.5 bg-ptba-navy"} />
+        <div className={isWinner ? "h-1.5 bg-green-600" : "h-1.5 bg-red-300"} />
         <button
           onClick={dismiss}
           aria-label={t("close")}
@@ -76,12 +76,12 @@ export default function Phase2ResultPopup({ onDone }: { onDone?: () => void } = 
           <X className="h-5 w-5" />
         </button>
         <div className="px-7 pb-7 pt-8 text-center">
-          <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isWinner ? "bg-ptba-gold/15" : "bg-ptba-section-bg"}`}>
+          <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isWinner ? "bg-green-50" : "bg-red-50"}`}>
             {isWinner
-              ? <Trophy className="h-8 w-8 text-ptba-gold" aria-hidden="true" />
-              : <Handshake className="h-8 w-8 text-ptba-navy" aria-hidden="true" />}
+              ? <Trophy className="h-8 w-8 text-green-600" aria-hidden="true" />
+              : <Handshake className="h-8 w-8 text-red-800/70" aria-hidden="true" />}
           </div>
-          <h2 id="phase2-result-title" className="text-xl font-bold text-ptba-navy">
+          <h2 id="phase2-result-title" className={`text-xl font-bold ${isWinner ? "text-green-800" : "text-red-800"}`}>
             {isWinner ? t("winnerTitle") : t("notSelectedTitle")}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-ptba-charcoal">
@@ -96,7 +96,7 @@ export default function Phase2ResultPopup({ onDone }: { onDone?: () => void } = 
             </button>
             <button
               onClick={() => { const pid = current.project_id; dismiss(); router.push(`/mitra/projects/${pid}`); }}
-              className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold ${isWinner ? "bg-ptba-gold text-ptba-charcoal hover:bg-ptba-gold-light" : "bg-ptba-navy text-white hover:bg-ptba-navy/90"}`}
+              className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold ${isWinner ? "bg-green-700 text-white hover:bg-green-800" : "bg-red-800/90 text-white hover:bg-red-800"}`}
             >
               {t("viewProject")}
             </button>
